@@ -1,0 +1,16 @@
+# dependencies
+node_modules/
+
+# SvelteKit build output
+.svelte-kit/
+build/
+dist/
+
+# Vercel
+.vercel/
+.vercel/output/
+
+# env files
+.env
+.env.*
+!.env.example
