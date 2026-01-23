@@ -31,18 +31,20 @@ enum SubscriptionStatus {
 // Models
 
 model User {
-  id               String   @id @default(cuid())
-  email            String   @unique
+  id               String    @id @default(cuid())
+  email            String    @unique
   passwordHash     String?
-  role             Role     @default(USER)
+  googleId         String?   @unique
+  role             Role      @default(USER)
   planId           String?
-  stripeCustomerId String?  @unique
-  createdAt        DateTime @default(now())
+  stripeCustomerId String?   @unique
+  createdAt        DateTime  @default(now())
 
   plan             Plan?              @relation(fields: [planId], references: [id])
   usages           Usage[]
   detectionHistory DetectionHistory[]
   subscription     Subscription?
+  sessions         Session[]
 }
 
 model Plan {
@@ -106,4 +108,17 @@ model StripeEvent {
   processedAt   DateTime @default(now())
 
   @@index([type])
+}
+
+// Session management for HTTP-only cookie auth
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
 }

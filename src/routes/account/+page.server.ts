@@ -1,10 +1,13 @@
 import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ locals }) => {
+export const load: PageServerLoad = async ({ locals, url }) => {
 	// Require authentication for account page
 	if (!locals.user) {
-		throw redirect(302, '/');
+		const redirectTo = encodeURIComponent(url.pathname);
+		throw redirect(302, `/login?redirect=${redirectTo}`);
 	}
-	return {};
+	return {
+		user: locals.user
+	};
 };

@@ -6,7 +6,20 @@
 	
 	// Get current path for active nav highlighting
 	import { page } from '$app/stores';
+	
+	// User menu state
+	let showUserMenu = false;
+	
+	function toggleUserMenu() {
+		showUserMenu = !showUserMenu;
+	}
+	
+	function closeUserMenu() {
+		showUserMenu = false;
+	}
 </script>
+
+<svelte:window on:click={closeUserMenu} />
 
 <!-- Navigation -->
 <nav class="nav">
@@ -24,8 +37,53 @@
 		<div class="nav-actions">
 			{#if data.user}
 				<a href="/dashboard" class="btn btn-ghost btn-sm">Dashboard</a>
+				<div class="user-menu-container">
+					<button 
+						class="user-menu-btn" 
+						on:click|stopPropagation={toggleUserMenu}
+						aria-label="User menu"
+						aria-expanded={showUserMenu}
+					>
+						<span class="user-avatar">
+							{data.user.email.charAt(0).toUpperCase()}
+						</span>
+					</button>
+					{#if showUserMenu}
+						<div class="user-menu">
+							<div class="user-menu-header">
+								<span class="user-email">{data.user.email}</span>
+							</div>
+							<div class="user-menu-items">
+								<a href="/account" class="user-menu-item">
+									<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+										<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+										<circle cx="12" cy="7" r="4"></circle>
+									</svg>
+									Account
+								</a>
+								<a href="/billing" class="user-menu-item">
+									<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+										<rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect>
+										<line x1="1" y1="10" x2="23" y2="10"></line>
+									</svg>
+									Billing
+								</a>
+								<div class="user-menu-divider"></div>
+								<a href="/logout" class="user-menu-item user-menu-logout">
+									<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+										<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+										<polyline points="16 17 21 12 16 7"></polyline>
+										<line x1="21" y1="12" x2="9" y2="12"></line>
+									</svg>
+									Sign out
+								</a>
+							</div>
+						</div>
+					{/if}
+				</div>
 			{:else}
-				<a href="/dashboard" class="btn btn-primary btn-sm">Get Started</a>
+				<a href="/login" class="btn btn-ghost btn-sm">Sign In</a>
+				<a href="/login" class="btn btn-primary btn-sm">Get Started</a>
 			{/if}
 		</div>
 	</div>
@@ -92,6 +150,127 @@
 		min-height: calc(100vh - 52px - 300px);
 	}
 	
+	/* User Menu */
+	.user-menu-container {
+		position: relative;
+	}
+	
+	.user-menu-btn {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: 36px;
+		height: 36px;
+		padding: 0;
+		background: transparent;
+		border: none;
+		border-radius: var(--radius-full);
+		cursor: pointer;
+		transition: all var(--transition-fast);
+	}
+	
+	.user-menu-btn:hover {
+		background: rgba(0, 0, 0, 0.05);
+	}
+	
+	.user-avatar {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: 32px;
+		height: 32px;
+		font-size: var(--font-size-sm);
+		font-weight: var(--font-weight-semibold);
+		color: white;
+		background: var(--color-accent);
+		border-radius: var(--radius-full);
+	}
+	
+	.user-menu {
+		position: absolute;
+		top: calc(100% + 8px);
+		right: 0;
+		width: 240px;
+		background: var(--glass-bg);
+		backdrop-filter: var(--glass-blur);
+		-webkit-backdrop-filter: var(--glass-blur);
+		border: 1px solid var(--glass-border);
+		border-radius: var(--radius-xl);
+		box-shadow: 0 8px 32px rgba(0, 0, 0, 0.12);
+		overflow: hidden;
+		z-index: var(--z-dropdown);
+		animation: fadeInUp 0.15s ease-out;
+	}
+	
+	@keyframes fadeInUp {
+		from {
+			opacity: 0;
+			transform: translateY(-8px);
+		}
+		to {
+			opacity: 1;
+			transform: translateY(0);
+		}
+	}
+	
+	.user-menu-header {
+		padding: var(--space-4);
+		border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+	}
+	
+	.user-email {
+		font-size: var(--font-size-sm);
+		font-weight: var(--font-weight-medium);
+		color: var(--color-text-primary);
+		display: block;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	
+	.user-menu-items {
+		padding: var(--space-2) 0;
+	}
+	
+	.user-menu-item {
+		display: flex;
+		align-items: center;
+		gap: var(--space-3);
+		padding: var(--space-3) var(--space-4);
+		font-size: var(--font-size-sm);
+		color: var(--color-text-secondary);
+		text-decoration: none;
+		transition: all var(--transition-fast);
+	}
+	
+	.user-menu-item:hover {
+		background: rgba(0, 0, 0, 0.04);
+		color: var(--color-text-primary);
+	}
+	
+	.user-menu-item svg {
+		flex-shrink: 0;
+		color: var(--color-text-tertiary);
+	}
+	
+	.user-menu-item:hover svg {
+		color: var(--color-text-secondary);
+	}
+	
+	.user-menu-divider {
+		height: 1px;
+		margin: var(--space-2) 0;
+		background: rgba(0, 0, 0, 0.06);
+	}
+	
+	.user-menu-logout:hover {
+		color: var(--color-error);
+	}
+	
+	.user-menu-logout:hover svg {
+		color: var(--color-error);
+	}
+	
 	/* Mobile navigation improvements */
 	@media (max-width: 768px) {
 		:global(.nav) {
@@ -121,6 +300,10 @@
 		
 		:global(.footer-col h4) {
 			margin-bottom: var(--space-3);
+		}
+		
+		.user-menu {
+			right: -var(--space-2);
 		}
 	}
 	

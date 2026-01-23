@@ -3,10 +3,11 @@ import type { PageServerLoad } from './$types';
 import { getSubscription, getAvailablePrices } from '$lib/server/billing';
 import { prisma } from '$lib/db/prisma';
 
-export const load: PageServerLoad = async ({ locals }) => {
+export const load: PageServerLoad = async ({ locals, url }) => {
 	// Require authentication for billing page
 	if (!locals.user) {
-		throw redirect(302, '/');
+		const redirectTo = encodeURIComponent(url.pathname);
+		throw redirect(302, `/login?redirect=${redirectTo}`);
 	}
 
 	// Get subscription info

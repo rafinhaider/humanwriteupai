@@ -1,8 +1,9 @@
 import type { Handle } from '@sveltejs/kit';
 import { createHash } from 'node:crypto';
+import { validateSession } from '$lib/server/auth';
 
 // Server hooks - runs on every request
-// Handles: authentication, fingerprinting, IP extraction, rate limiting
+// Handles: authentication, fingerprinting, IP extraction
 
 /**
  * Generate a stable fingerprint from IP + User-Agent
@@ -67,11 +68,16 @@ export const handle: Handle = async ({ event, resolve }) => {
 	const userAgent = event.request.headers.get('user-agent') || 'unknown';
 	event.locals.fingerprint = generateFingerprint(ip, userAgent);
 
-	// 3. Authentication logic (to be implemented in auth task)
-	// - Check for session cookie
-	// - Validate session
-	// - Populate event.locals.user
-	// For now, user remains null (guest)
+	// 3. Authentication - validate session and populate user
+	const user = await validateSession(event.cookies);
+	if (user) {
+		event.locals.user = {
+			id: user.id,
+			email: user.email,
+			role: user.role,
+			planId: user.planId
+		};
+	}
 
 	const response = await resolve(event);
 
