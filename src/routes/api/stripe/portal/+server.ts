@@ -1,21 +1,81 @@
 import type { RequestHandler } from './$types';
-import { createCustomerPortalSession } from '$lib/server/billing';
+import { findAndLinkStripeCustomer } from '$lib/server/billing';
 import { json } from '@sveltejs/kit';
+import { prisma } from '$lib/db/prisma';
+import Stripe from 'stripe';
+
+const STRIPE_SECRET_KEY = process.env.STRIPE_SECRET_KEY;
+const PUBLIC_SITE_URL = process.env.PUBLIC_SITE_URL || 'http://localhost:5173';
+
+// Lazy-init Stripe to avoid issues if key not present
+let stripe: Stripe | null = null;
+function getStripe(): Stripe | null {
+	if (!STRIPE_SECRET_KEY) return null;
+	if (!stripe) {
+		stripe = new Stripe(STRIPE_SECRET_KEY, { apiVersion: '2025-01-27.acacia' });
+	}
+	return stripe;
+}
 
 // POST /api/stripe/portal - Create a Stripe Customer Portal session
 export const POST: RequestHandler = async ({ locals }) => {
 	// Require authentication
 	if (!locals.user) {
-		return json({ error: 'Please sign in to manage your subscription' }, { status: 401 });
+		return json({ error: true, message: 'Unauthorized' }, { status: 401 });
 	}
 
-	const result = await createCustomerPortalSession(locals.user.id);
-
-	if (!result.success) {
-		return json({ error: result.error }, { status: 400 });
+	const stripeClient = getStripe();
+	if (!stripeClient) {
+		return json({ error: true, message: 'Billing is not configured' }, { status: 500 });
 	}
 
-	return json({ url: result.url });
+	// Fetch user's stripeCustomerId from DB
+	const user = await prisma.user.findUnique({
+		where: { id: locals.user.id },
+		select: { stripeCustomerId: true, email: true }
+	});
+
+	if (!user) {
+		return json({ error: true, message: 'User not found' }, { status: 404 });
+	}
+
+	let stripeCustomerId = user.stripeCustomerId;
+
+	// If no stripeCustomerId, try to find existing customer by email
+	if (!stripeCustomerId) {
+		const linkResult = await findAndLinkStripeCustomer(locals.user.id);
+
+		if (!linkResult.found) {
+			return json(
+				{
+					error: true,
+					message: linkResult.reason
+				},
+				{ status: 400 }
+			);
+		}
+
+		stripeCustomerId = linkResult.customerId;
+	}
+
+	// Create portal session
+	try {
+		const session = await stripeClient.billingPortal.sessions.create({
+			customer: stripeCustomerId,
+			return_url: `${PUBLIC_SITE_URL}/account`
+		});
+
+		return json({ url: session.url });
+	} catch (error) {
+		console.error('[Portal] Failed to create portal session');
+		return json(
+			{
+				error: true,
+				message: 'Unable to open billing portal. Please try again.'
+			},
+			{ status: 500 }
+		);
+	}
 };
 
 // Force Node.js runtime for Prisma compatibility

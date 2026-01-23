@@ -11,9 +11,13 @@
 		name: serverUser?.email?.split('@')[0] || 'User',
 		email: serverUser?.email || 'user@example.com',
 		avatar: null as string | null,
-		joinedAt: new Date().toISOString(),
+		joinedAt: data.createdAt || new Date().toISOString(),
 		provider: 'email' as 'email' | 'google'
 	};
+	
+	// Billing data from server
+	const billing = data.billing;
+	const usage = data.usage;
 	
 	// Settings state
 	let emailNotifications = true;
@@ -24,12 +28,90 @@
 	let updateSuccess = false;
 	let updateError: string | null = null;
 	
+	// Portal loading state
+	let isOpeningPortal = false;
+	let portalError: string | null = null;
+	
 	function formatDate(dateStr: string): string {
 		return new Date(dateStr).toLocaleDateString('en-US', {
 			year: 'numeric',
 			month: 'long',
 			day: 'numeric'
 		});
+	}
+	
+	function getStatusColor(status: string | null): string {
+		switch (status) {
+			case 'active':
+			case 'trialing':
+				return 'status-active';
+			case 'past_due':
+				return 'status-warning';
+			case 'cancelled':
+			case 'canceled':
+				return 'status-inactive';
+			default:
+				return 'status-inactive';
+		}
+	}
+	
+	function getStatusLabel(status: string | null): string {
+		switch (status) {
+			case 'active':
+				return 'Active';
+			case 'trialing':
+				return 'Trial';
+			case 'past_due':
+				return 'Past Due';
+			case 'cancelled':
+			case 'canceled':
+				return 'Cancelled';
+			default:
+				return 'Inactive';
+		}
+	}
+	
+	function formatUsage(words: number): string {
+		if (words >= 1000) {
+			return `${(words / 1000).toFixed(1)}k`;
+		}
+		return words.toLocaleString();
+	}
+	
+	function getUsagePercentage(): number {
+		if (usage.wordLimit === 0) return 0;
+		return Math.min(100, (usage.wordsUsed / usage.wordLimit) * 100);
+	}
+	
+	async function handleManageBilling() {
+		isOpeningPortal = true;
+		portalError = null;
+		
+		try {
+			const response = await fetch('/api/stripe/portal', {
+				method: 'POST',
+				headers: {
+					'Content-Type': 'application/json'
+				}
+			});
+			
+			const result = await response.json();
+			
+			if (!response.ok || result.error) {
+				portalError = result.message || 'Failed to open billing portal';
+				return;
+			}
+			
+			if (result.url) {
+				window.location.href = result.url;
+			} else {
+				portalError = 'Unable to open billing portal';
+			}
+		} catch (err) {
+			portalError = 'Network error. Please try again.';
+		} finally {
+			isOpeningPortal = false;
+		}
 	}
 	
 	async function handleUpdateProfile() {
@@ -73,6 +155,127 @@
 	<!-- Main Content -->
 	<section class="account-content">
 		<div class="container container-narrow">
+			<!-- Billing & Plan Section -->
+			<div class="account-section glass-card-static billing-section">
+				<div class="section-header">
+					<div class="section-icon billing">
+						<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+							<rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect>
+							<line x1="1" y1="10" x2="23" y2="10"></line>
+						</svg>
+					</div>
+					<div class="section-title">
+						<h2>Plan & Billing</h2>
+						<p>Manage your subscription and view usage.</p>
+					</div>
+				</div>
+				
+				<div class="billing-content">
+					<!-- Plan Info -->
+					<div class="plan-card">
+						<div class="plan-header">
+							<div class="plan-info">
+								<span class="plan-label">Current Plan</span>
+								<span class="plan-name">{billing.planName}</span>
+							</div>
+							{#if billing.subscriptionStatus}
+								<span class="status-badge {getStatusColor(billing.subscriptionStatus)}">
+									{getStatusLabel(billing.subscriptionStatus)}
+								</span>
+							{:else}
+								<span class="status-badge status-inactive">No subscription</span>
+							{/if}
+						</div>
+						
+						{#if billing.subscriptionStatus && billing.periodEndDate}
+							<div class="plan-details">
+								{#if billing.cancelAtPeriodEnd}
+									<p class="plan-notice warning">
+										<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+											<circle cx="12" cy="12" r="10"></circle>
+											<line x1="12" y1="8" x2="12" y2="12"></line>
+											<line x1="12" y1="16" x2="12.01" y2="16"></line>
+										</svg>
+										Cancels on {formatDate(billing.periodEndDate)}
+									</p>
+								{:else}
+									<p class="plan-notice">
+										Renews on {formatDate(billing.periodEndDate)}
+									</p>
+								{/if}
+							</div>
+						{/if}
+					</div>
+					
+					<!-- Usage Summary -->
+					<div class="usage-card">
+						<div class="usage-header">
+							<span class="usage-label">Usage ({usage.period === 'daily' ? 'Today' : 'This Period'})</span>
+							<span class="usage-count">{formatUsage(usage.wordsUsed)} / {formatUsage(usage.wordLimit)} words</span>
+						</div>
+						<div class="usage-bar">
+							<div 
+								class="usage-progress" 
+								style="width: {getUsagePercentage()}%"
+								class:usage-warning={getUsagePercentage() > 80}
+								class:usage-danger={getUsagePercentage() > 95}
+							></div>
+						</div>
+						<p class="usage-remaining">{formatUsage(usage.remaining)} words remaining</p>
+					</div>
+					
+					<!-- Error Message -->
+					{#if portalError}
+						<div class="billing-error">
+							<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+								<circle cx="12" cy="12" r="10"></circle>
+								<line x1="15" y1="9" x2="9" y2="15"></line>
+								<line x1="9" y1="9" x2="15" y2="15"></line>
+							</svg>
+							{portalError}
+						</div>
+					{/if}
+					
+					<!-- Action Buttons -->
+					<div class="billing-actions">
+						<button 
+							class="btn btn-primary" 
+							on:click={handleManageBilling}
+							disabled={isOpeningPortal}
+						>
+							{#if isOpeningPortal}
+								<span class="btn-spinner"></span>
+								Opening...
+							{:else}
+								<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+									<rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect>
+									<line x1="1" y1="10" x2="23" y2="10"></line>
+								</svg>
+								Manage billing
+							{/if}
+						</button>
+						
+						{#if billing.planName === 'Free' || !billing.subscriptionStatus || billing.subscriptionStatus === 'cancelled' || billing.subscriptionStatus === 'canceled'}
+							<a href="/pricing" class="btn btn-secondary">
+								<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+									<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+								</svg>
+								Upgrade
+							</a>
+						{/if}
+						
+						<a href="/logout" class="btn btn-ghost">
+							<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+								<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+								<polyline points="16 17 21 12 16 7"></polyline>
+								<line x1="21" y1="12" x2="9" y2="12"></line>
+							</svg>
+							Logout
+						</a>
+					</div>
+				</div>
+			</div>
+			
 			<!-- Profile Section -->
 			<div class="account-section glass-card-static">
 				<div class="section-header">
@@ -372,6 +575,11 @@
 	.section-icon.profile {
 		background: linear-gradient(135deg, rgba(0, 113, 227, 0.15) 0%, rgba(0, 113, 227, 0.05) 100%);
 		color: var(--color-accent);
+	}
+	
+	.section-icon.billing {
+		background: linear-gradient(135deg, rgba(52, 199, 89, 0.15) 0%, rgba(52, 199, 89, 0.05) 100%);
+		color: var(--color-success);
 	}
 	
 	.section-icon.connect {
@@ -713,6 +921,176 @@
 		}
 	}
 	
+	/* Billing Section */
+	.billing-section {
+		border: 1px solid rgba(52, 199, 89, 0.1);
+	}
+	
+	.billing-content {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-5);
+	}
+	
+	/* Plan Card */
+	.plan-card {
+		padding: var(--space-5);
+		background: var(--color-bg-tertiary);
+		border-radius: var(--radius-lg);
+	}
+	
+	.plan-header {
+		display: flex;
+		align-items: flex-start;
+		justify-content: space-between;
+		gap: var(--space-3);
+	}
+	
+	.plan-info {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-1);
+	}
+	
+	.plan-label {
+		font-size: var(--font-size-xs);
+		color: var(--color-text-tertiary);
+		text-transform: uppercase;
+		letter-spacing: 0.05em;
+	}
+	
+	.plan-name {
+		font-size: var(--font-size-xl);
+		font-weight: var(--font-weight-bold);
+		color: var(--color-text-primary);
+	}
+	
+	.status-badge {
+		padding: var(--space-1) var(--space-3);
+		font-size: var(--font-size-xs);
+		font-weight: var(--font-weight-medium);
+		border-radius: var(--radius-full);
+		text-transform: capitalize;
+	}
+	
+	.status-badge.status-active {
+		background: rgba(52, 199, 89, 0.12);
+		color: var(--color-success);
+	}
+	
+	.status-badge.status-warning {
+		background: rgba(255, 159, 10, 0.12);
+		color: #ff9f0a;
+	}
+	
+	.status-badge.status-inactive {
+		background: rgba(142, 142, 147, 0.12);
+		color: var(--color-text-tertiary);
+	}
+	
+	.plan-details {
+		margin-top: var(--space-3);
+		padding-top: var(--space-3);
+		border-top: 1px solid rgba(0, 0, 0, 0.06);
+	}
+	
+	.plan-notice {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+		font-size: var(--font-size-sm);
+		color: var(--color-text-secondary);
+		margin: 0;
+	}
+	
+	.plan-notice.warning {
+		color: #ff9f0a;
+	}
+	
+	/* Usage Card */
+	.usage-card {
+		padding: var(--space-5);
+		background: var(--color-bg-tertiary);
+		border-radius: var(--radius-lg);
+	}
+	
+	.usage-header {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		margin-bottom: var(--space-3);
+	}
+	
+	.usage-label {
+		font-size: var(--font-size-sm);
+		font-weight: var(--font-weight-medium);
+		color: var(--color-text-secondary);
+	}
+	
+	.usage-count {
+		font-size: var(--font-size-sm);
+		font-weight: var(--font-weight-semibold);
+		color: var(--color-text-primary);
+	}
+	
+	.usage-bar {
+		height: 8px;
+		background: rgba(0, 0, 0, 0.08);
+		border-radius: var(--radius-full);
+		overflow: hidden;
+	}
+	
+	.usage-progress {
+		height: 100%;
+		background: var(--color-accent);
+		border-radius: var(--radius-full);
+		transition: width 0.3s ease, background 0.3s ease;
+	}
+	
+	.usage-progress.usage-warning {
+		background: #ff9f0a;
+	}
+	
+	.usage-progress.usage-danger {
+		background: var(--color-error);
+	}
+	
+	.usage-remaining {
+		font-size: var(--font-size-xs);
+		color: var(--color-text-tertiary);
+		margin: var(--space-2) 0 0;
+	}
+	
+	/* Billing Error */
+	.billing-error {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+		padding: var(--space-3) var(--space-4);
+		font-size: var(--font-size-sm);
+		color: var(--color-error);
+		background: rgba(255, 69, 58, 0.08);
+		border-radius: var(--radius-md);
+	}
+	
+	/* Billing Actions */
+	.billing-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-3);
+		padding-top: var(--space-2);
+	}
+	
+	.billing-actions .btn {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-2);
+	}
+	
+	.billing-actions .btn svg {
+		flex-shrink: 0;
+	}
+	
 	/* Responsive */
 	@media (max-width: 768px) {
 		.page-header {
@@ -753,6 +1131,27 @@
 		
 		.account-action {
 			align-self: flex-end;
+		}
+		
+		/* Billing responsive */
+		.plan-header {
+			flex-direction: column;
+			gap: var(--space-2);
+		}
+		
+		.usage-header {
+			flex-direction: column;
+			align-items: flex-start;
+			gap: var(--space-1);
+		}
+		
+		.billing-actions {
+			flex-direction: column;
+		}
+		
+		.billing-actions .btn {
+			width: 100%;
+			justify-content: center;
 		}
 	}
 </style>

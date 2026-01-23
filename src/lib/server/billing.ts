@@ -97,6 +97,58 @@ async function getOrCreateStripeCustomer(userId: string): Promise<string | null>
 }
 
 /**
+ * Find existing Stripe customer by email and link to user
+ * Used when user has no stripeCustomerId but may have subscribed before
+ * Returns: { found: true, customerId } | { found: false, reason }
+ */
+export async function findAndLinkStripeCustomer(
+	userId: string
+): Promise<{ found: true; customerId: string } | { found: false; reason: string }> {
+	if (!STRIPE_SECRET_KEY) {
+		return { found: false, reason: 'Stripe is not configured' };
+	}
+
+	const user = await prisma.user.findUnique({
+		where: { id: userId },
+		select: { id: true, email: true, stripeCustomerId: true }
+	});
+
+	if (!user) {
+		return { found: false, reason: 'User not found' };
+	}
+
+	// Already has a customer ID
+	if (user.stripeCustomerId) {
+		return { found: true, customerId: user.stripeCustomerId };
+	}
+
+	try {
+		// Search for existing Stripe customer by email
+		const customers = await stripe.customers.list({
+			email: user.email,
+			limit: 1
+		});
+
+		if (customers.data.length > 0) {
+			const customerId = customers.data[0].id;
+
+			// Link customer to user in DB
+			await prisma.user.update({
+				where: { id: userId },
+				data: { stripeCustomerId: customerId }
+			});
+
+			return { found: true, customerId };
+		}
+
+		return { found: false, reason: 'No billing account found. Please start a subscription first.' };
+	} catch (error) {
+		console.error('[Billing] Failed to search for Stripe customer');
+		return { found: false, reason: 'Unable to retrieve billing information. Please try again.' };
+	}
+}
+
+/**
  * Map price ID to plan name
  */
 function getPlanFromPriceId(priceId: string | null): 'free' | 'pro' {
