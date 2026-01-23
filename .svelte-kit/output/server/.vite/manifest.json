@@ -1,0 +1,340 @@
+{
+  ".svelte-kit/generated/server/internal.js": {
+    "file": "internal.js",
+    "name": "internal",
+    "src": ".svelte-kit/generated/server/internal.js",
+    "isEntry": true,
+    "imports": [
+      "_internal.js",
+      "_environment.js"
+    ]
+  },
+  "_environment.js": {
+    "file": "chunks/environment.js",
+    "name": "environment"
+  },
+  "_exports.js": {
+    "file": "chunks/exports.js",
+    "name": "exports"
+  },
+  "_internal.js": {
+    "file": "chunks/internal.js",
+    "name": "internal",
+    "imports": [
+      "_ssr.js",
+      "_ssr2.js",
+      "_environment.js"
+    ],
+    "dynamicImports": [
+      "src/hooks.server.ts"
+    ]
+  },
+  "_rateLimit.js": {
+    "file": "chunks/rateLimit.js",
+    "name": "rateLimit"
+  },
+  "_shared.js": {
+    "file": "chunks/shared.js",
+    "name": "shared",
+    "imports": [
+      "_utils.js"
+    ]
+  },
+  "_ssr.js": {
+    "file": "chunks/ssr.js",
+    "name": "ssr"
+  },
+  "_ssr2.js": {
+    "file": "chunks/ssr2.js",
+    "name": "ssr"
+  },
+  "_stores.js": {
+    "file": "chunks/stores.js",
+    "name": "stores",
+    "imports": [
+      "_ssr.js",
+      "_exports.js",
+      "_utils.js",
+      "_ssr2.js"
+    ]
+  },
+  "_utils.js": {
+    "file": "chunks/utils.js",
+    "name": "utils"
+  },
+  "node_modules/@sveltejs/kit/src/runtime/app/server/remote/index.js": {
+    "file": "remote-entry.js",
+    "name": "remote-entry",
+    "src": "node_modules/@sveltejs/kit/src/runtime/app/server/remote/index.js",
+    "isEntry": true,
+    "imports": [
+      "_shared.js",
+      "_environment.js"
+    ]
+  },
+  "node_modules/@sveltejs/kit/src/runtime/components/svelte-4/layout.svelte": {
+    "file": "entries/fallbacks/layout.svelte.js",
+    "name": "entries/fallbacks/layout.svelte",
+    "src": "node_modules/@sveltejs/kit/src/runtime/components/svelte-4/layout.svelte",
+    "isEntry": true,
+    "imports": [
+      "_ssr.js"
+    ]
+  },
+  "node_modules/@sveltejs/kit/src/runtime/server/index.js": {
+    "file": "index.js",
+    "name": "index",
+    "src": "node_modules/@sveltejs/kit/src/runtime/server/index.js",
+    "isEntry": true,
+    "imports": [
+      "_shared.js",
+      "_environment.js",
+      "_internal.js",
+      "_exports.js",
+      "_utils.js",
+      "_ssr.js"
+    ]
+  },
+  "src/hooks.server.ts": {
+    "file": "chunks/hooks.server.js",
+    "name": "hooks.server",
+    "src": "src/hooks.server.ts",
+    "isDynamicEntry": true
+  },
+  "src/routes/+error.svelte": {
+    "file": "entries/pages/_error.svelte.js",
+    "name": "entries/pages/_error.svelte",
+    "src": "src/routes/+error.svelte",
+    "isEntry": true,
+    "imports": [
+      "_ssr.js",
+      "_stores.js"
+    ]
+  },
+  "src/routes/+layout.server.ts": {
+    "file": "entries/pages/_layout.server.ts.js",
+    "name": "entries/pages/_layout.server.ts",
+    "src": "src/routes/+layout.server.ts",
+    "isEntry": true
+  },
+  "src/routes/+layout.svelte": {
+    "file": "entries/pages/_layout.svelte.js",
+    "name": "entries/pages/_layout.svelte",
+    "src": "src/routes/+layout.svelte",
+    "isEntry": true,
+    "imports": [
+      "_ssr.js",
+      "_stores.js"
+    ],
+    "css": [
+      "_app/immutable/assets/_layout.C0hqz6Wc.css"
+    ]
+  },
+  "src/routes/+page.server.ts": {
+    "file": "entries/pages/_page.server.ts.js",
+    "name": "entries/pages/_page.server.ts",
+    "src": "src/routes/+page.server.ts",
+    "isEntry": true
+  },
+  "src/routes/+page.svelte": {
+    "file": "entries/pages/_page.svelte.js",
+    "name": "entries/pages/_page.svelte",
+    "src": "src/routes/+page.svelte",
+    "isEntry": true,
+    "imports": [
+      "_ssr.js"
+    ],
+    "css": [
+      "_app/immutable/assets/_page.BMKd7hk7.css"
+    ]
+  },
+  "src/routes/account/+page.server.ts": {
+    "file": "entries/pages/account/_page.server.ts.js",
+    "name": "entries/pages/account/_page.server.ts",
+    "src": "src/routes/account/+page.server.ts",
+    "isEntry": true
+  },
+  "src/routes/account/+page.svelte": {
+    "file": "entries/pages/account/_page.svelte.js",
+    "name": "entries/pages/account/_page.svelte",
+    "src": "src/routes/account/+page.svelte",
+    "isEntry": true,
+    "imports": [
+      "_ssr.js"
+    ]
+  },
+  "src/routes/ai-detector/+page.server.ts": {
+    "file": "entries/pages/ai-detector/_page.server.ts.js",
+    "name": "entries/pages/ai-detector/_page.server.ts",
+    "src": "src/routes/ai-detector/+page.server.ts",
+    "isEntry": true
+  },
+  "src/routes/ai-detector/+page.svelte": {
+    "file": "entries/pages/ai-detector/_page.svelte.js",
+    "name": "entries/pages/ai-detector/_page.svelte",
+    "src": "src/routes/ai-detector/+page.svelte",
+    "isEntry": true,
+    "imports": [
+      "_ssr.js"
+    ]
+  },
+  "src/routes/ai-rewriter/+page.server.ts": {
+    "file": "entries/pages/ai-rewriter/_page.server.ts.js",
+    "name": "entries/pages/ai-rewriter/_page.server.ts",
+    "src": "src/routes/ai-rewriter/+page.server.ts",
+    "isEntry": true
+  },
+  "src/routes/ai-rewriter/+page.svelte": {
+    "file": "entries/pages/ai-rewriter/_page.svelte.js",
+    "name": "entries/pages/ai-rewriter/_page.svelte",
+    "src": "src/routes/ai-rewriter/+page.svelte",
+    "isEntry": true,
+    "imports": [
+      "_ssr.js"
+    ]
+  },
+  "src/routes/api/auth/+server.ts": {
+    "file": "entries/endpoints/api/auth/_server.ts.js",
+    "name": "entries/endpoints/api/auth/_server.ts",
+    "src": "src/routes/api/auth/+server.ts",
+    "isEntry": true
+  },
+  "src/routes/api/auth/google/+server.ts": {
+    "file": "entries/endpoints/api/auth/google/_server.ts.js",
+    "name": "entries/endpoints/api/auth/google/_server.ts",
+    "src": "src/routes/api/auth/google/+server.ts",
+    "isEntry": true
+  },
+  "src/routes/api/detect/+server.ts": {
+    "file": "entries/endpoints/api/detect/_server.ts.js",
+    "name": "entries/endpoints/api/detect/_server.ts",
+    "src": "src/routes/api/detect/+server.ts",
+    "isEntry": true,
+    "imports": [
+      "_rateLimit.js"
+    ]
+  },
+  "src/routes/api/rewrite/+server.ts": {
+    "file": "entries/endpoints/api/rewrite/_server.ts.js",
+    "name": "entries/endpoints/api/rewrite/_server.ts",
+    "src": "src/routes/api/rewrite/+server.ts",
+    "isEntry": true,
+    "imports": [
+      "_rateLimit.js"
+    ]
+  },
+  "src/routes/api/stripe/webhook/+server.ts": {
+    "file": "entries/endpoints/api/stripe/webhook/_server.ts.js",
+    "name": "entries/endpoints/api/stripe/webhook/_server.ts",
+    "src": "src/routes/api/stripe/webhook/+server.ts",
+    "isEntry": true
+  },
+  "src/routes/api/usage/+server.ts": {
+    "file": "entries/endpoints/api/usage/_server.ts.js",
+    "name": "entries/endpoints/api/usage/_server.ts",
+    "src": "src/routes/api/usage/+server.ts",
+    "isEntry": true
+  },
+  "src/routes/billing/+page.server.ts": {
+    "file": "entries/pages/billing/_page.server.ts.js",
+    "name": "entries/pages/billing/_page.server.ts",
+    "src": "src/routes/billing/+page.server.ts",
+    "isEntry": true
+  },
+  "src/routes/billing/+page.svelte": {
+    "file": "entries/pages/billing/_page.svelte.js",
+    "name": "entries/pages/billing/_page.svelte",
+    "src": "src/routes/billing/+page.svelte",
+    "isEntry": true,
+    "imports": [
+      "_ssr.js"
+    ]
+  },
+  "src/routes/blog/+page.server.ts": {
+    "file": "entries/pages/blog/_page.server.ts.js",
+    "name": "entries/pages/blog/_page.server.ts",
+    "src": "src/routes/blog/+page.server.ts",
+    "isEntry": true
+  },
+  "src/routes/blog/+page.svelte": {
+    "file": "entries/pages/blog/_page.svelte.js",
+    "name": "entries/pages/blog/_page.svelte",
+    "src": "src/routes/blog/+page.svelte",
+    "isEntry": true,
+    "imports": [
+      "_ssr.js"
+    ]
+  },
+  "src/routes/blog/[slug]/+page.server.ts": {
+    "file": "entries/pages/blog/_slug_/_page.server.ts.js",
+    "name": "entries/pages/blog/_slug_/_page.server.ts",
+    "src": "src/routes/blog/[slug]/+page.server.ts",
+    "isEntry": true
+  },
+  "src/routes/blog/[slug]/+page.svelte": {
+    "file": "entries/pages/blog/_slug_/_page.svelte.js",
+    "name": "entries/pages/blog/_slug_/_page.svelte",
+    "src": "src/routes/blog/[slug]/+page.svelte",
+    "isEntry": true,
+    "imports": [
+      "_ssr.js"
+    ]
+  },
+  "src/routes/dashboard/+layout.server.ts": {
+    "file": "entries/pages/dashboard/_layout.server.ts.js",
+    "name": "entries/pages/dashboard/_layout.server.ts",
+    "src": "src/routes/dashboard/+layout.server.ts",
+    "isEntry": true
+  },
+  "src/routes/dashboard/+page.server.ts": {
+    "file": "entries/pages/dashboard/_page.server.ts.js",
+    "name": "entries/pages/dashboard/_page.server.ts",
+    "src": "src/routes/dashboard/+page.server.ts",
+    "isEntry": true
+  },
+  "src/routes/dashboard/+page.svelte": {
+    "file": "entries/pages/dashboard/_page.svelte.js",
+    "name": "entries/pages/dashboard/_page.svelte",
+    "src": "src/routes/dashboard/+page.svelte",
+    "isEntry": true,
+    "imports": [
+      "_ssr.js"
+    ]
+  },
+  "src/routes/faq/+page.server.ts": {
+    "file": "entries/pages/faq/_page.server.ts.js",
+    "name": "entries/pages/faq/_page.server.ts",
+    "src": "src/routes/faq/+page.server.ts",
+    "isEntry": true
+  },
+  "src/routes/faq/+page.svelte": {
+    "file": "entries/pages/faq/_page.svelte.js",
+    "name": "entries/pages/faq/_page.svelte",
+    "src": "src/routes/faq/+page.svelte",
+    "isEntry": true,
+    "imports": [
+      "_ssr.js"
+    ]
+  },
+  "src/routes/pricing/+page.server.ts": {
+    "file": "entries/pages/pricing/_page.server.ts.js",
+    "name": "entries/pages/pricing/_page.server.ts",
+    "src": "src/routes/pricing/+page.server.ts",
+    "isEntry": true
+  },
+  "src/routes/pricing/+page.svelte": {
+    "file": "entries/pages/pricing/_page.svelte.js",
+    "name": "entries/pages/pricing/_page.svelte",
+    "src": "src/routes/pricing/+page.svelte",
+    "isEntry": true,
+    "imports": [
+      "_ssr.js"
+    ]
+  },
+  "src/routes/sitemap.xml/+server.ts": {
+    "file": "entries/endpoints/sitemap.xml/_server.ts.js",
+    "name": "entries/endpoints/sitemap.xml/_server.ts",
+    "src": "src/routes/sitemap.xml/+server.ts",
+    "isEntry": true
+  }
+}
