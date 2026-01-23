@@ -347,3 +347,287 @@ export async function hasActiveSubscription(userId: string): Promise<boolean> {
 	return subscription?.status === SubscriptionStatus.ACTIVE || 
 	       subscription?.status === SubscriptionStatus.TRIALING;
 }
+
+// ============================================================================
+// Dynamic Pricing - Fetch from Stripe
+// ============================================================================
+
+export interface StripePriceInfo {
+	id: string;
+	productId: string;
+	productName: string;
+	productDescription: string | null;
+	unitAmount: number; // in cents
+	currency: string;
+	interval: 'month' | 'year' | 'week' | 'day';
+	intervalCount: number;
+	metadata: Record<string, string>;
+}
+
+export interface PricingPlan {
+	id: string;
+	name: string;
+	description: string;
+	price: string;
+	priceNote: string;
+	wordLimit: number;
+	limitPeriod: string;
+	features: string[];
+	limitations: string[];
+	cta: string;
+	ctaLink: string;
+	highlighted: boolean;
+	stripePriceId?: string;
+	interval?: 'monthly' | 'yearly';
+}
+
+// Cache for Stripe prices (5 minute TTL)
+let priceCache: { prices: StripePriceInfo[]; timestamp: number } | null = null;
+const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
+
+/**
+ * Fetch active prices from Stripe
+ */
+async function fetchStripePrices(): Promise<StripePriceInfo[]> {
+	if (!STRIPE_SECRET_KEY) {
+		return [];
+	}
+
+	// Check cache
+	if (priceCache && Date.now() - priceCache.timestamp < CACHE_TTL_MS) {
+		return priceCache.prices;
+	}
+
+	try {
+		// Fetch all active prices with their products
+		const prices = await stripe.prices.list({
+			active: true,
+			expand: ['data.product'],
+			limit: 100
+		});
+
+		const priceInfos: StripePriceInfo[] = prices.data
+			.filter(price => {
+				// Only include recurring prices with active products
+				if (price.type !== 'recurring') return false;
+				const product = price.product as Stripe.Product;
+				return product && product.active;
+			})
+			.map(price => {
+				const product = price.product as Stripe.Product;
+				return {
+					id: price.id,
+					productId: product.id,
+					productName: product.name,
+					productDescription: product.description,
+					unitAmount: price.unit_amount || 0,
+					currency: price.currency,
+					interval: price.recurring?.interval || 'month',
+					intervalCount: price.recurring?.interval_count || 1,
+					metadata: { ...product.metadata, ...price.metadata }
+				};
+			});
+
+		// Update cache
+		priceCache = { prices: priceInfos, timestamp: Date.now() };
+
+		return priceInfos;
+	} catch (error) {
+		console.error('[Billing] Failed to fetch Stripe prices:', error);
+		return priceCache?.prices || [];
+	}
+}
+
+/**
+ * Format price for display
+ */
+function formatPrice(amountCents: number, currency: string): string {
+	const amount = amountCents / 100;
+	
+	if (currency.toLowerCase() === 'usd') {
+		return `$${amount.toLocaleString('en-US', { minimumFractionDigits: amount % 1 === 0 ? 0 : 2 })}`;
+	}
+	
+	return new Intl.NumberFormat('en-US', {
+		style: 'currency',
+		currency: currency.toUpperCase()
+	}).format(amount);
+}
+
+/**
+ * Get word limit from metadata or default
+ */
+function getWordLimit(metadata: Record<string, string>): number {
+	const limit = metadata.word_limit || metadata.wordLimit || metadata.words;
+	return limit ? parseInt(limit, 10) : 50000;
+}
+
+/**
+ * Get features from metadata or default
+ */
+function getFeatures(metadata: Record<string, string>, wordLimit: number, interval: string): string[] {
+	// Check for custom features in metadata
+	const customFeatures = metadata.features;
+	if (customFeatures) {
+		try {
+			return JSON.parse(customFeatures);
+		} catch {
+			// Fall through to defaults
+		}
+	}
+
+	// Default features based on plan type
+	return [
+		`${wordLimit.toLocaleString()} words per ${interval}`,
+		'AI text rewriting',
+		'AI content detection',
+		'Server-side processing',
+		'Full history access',
+		'Priority support',
+		'API access (coming soon)'
+	];
+}
+
+/**
+ * Get pricing plans - fetches from Stripe with fallback to hardcoded
+ */
+export async function getPricingPlans(): Promise<PricingPlan[]> {
+	// Static plans (Guest and Free) - always present
+	const staticPlans: PricingPlan[] = [
+		{
+			id: 'guest',
+			name: 'Guest',
+			description: 'Try without signing up',
+			price: 'Free',
+			priceNote: 'No account needed',
+			wordLimit: 300,
+			limitPeriod: 'day',
+			features: [
+				'300 words per day',
+				'AI text rewriting',
+				'AI content detection',
+				'Server-side processing',
+				'No data stored'
+			],
+			limitations: [
+				'No history saved',
+				'Basic support'
+			],
+			cta: 'Try Now',
+			ctaLink: '/ai-rewriter',
+			highlighted: false
+		},
+		{
+			id: 'free',
+			name: 'Free',
+			description: 'For individual creators',
+			price: 'Free',
+			priceNote: 'With account',
+			wordLimit: 500,
+			limitPeriod: 'day',
+			features: [
+				'500 words per day',
+				'AI text rewriting',
+				'AI content detection',
+				'Server-side processing',
+				'Rewrite history',
+				'Usage dashboard'
+			],
+			limitations: [
+				'Email support'
+			],
+			cta: 'Create Account',
+			ctaLink: '/login',
+			highlighted: true
+		}
+	];
+
+	// Fetch Stripe prices
+	const stripePrices = await fetchStripePrices();
+
+	if (stripePrices.length === 0) {
+		// Fallback: return static plans with hardcoded Pro
+		return [
+			...staticPlans,
+			{
+				id: 'pro',
+				name: 'Pro',
+				description: 'For professionals & teams',
+				price: '$19',
+				priceNote: 'per month',
+				wordLimit: 50000,
+				limitPeriod: 'month',
+				features: [
+					'50,000 words per month',
+					'AI text rewriting',
+					'AI content detection',
+					'Server-side processing',
+					'Full history access',
+					'Priority support',
+					'API access (coming soon)'
+				],
+				limitations: [],
+				cta: 'Upgrade to Pro',
+				ctaLink: '/billing',
+				highlighted: false
+			}
+		];
+	}
+
+	// Group prices by product and interval
+	const monthlyPrices = stripePrices.filter(p => p.interval === 'month' && p.intervalCount === 1);
+	const yearlyPrices = stripePrices.filter(p => p.interval === 'year' && p.intervalCount === 1);
+
+	// Create plans from Stripe prices
+	const stripePlans: PricingPlan[] = [];
+
+	// Add monthly plans
+	for (const price of monthlyPrices) {
+		const wordLimit = getWordLimit(price.metadata);
+		const planName = price.metadata.plan_name || price.productName;
+		
+		stripePlans.push({
+			id: `stripe-${price.id}`,
+			name: planName,
+			description: price.productDescription || 'For professionals & teams',
+			price: formatPrice(price.unitAmount, price.currency),
+			priceNote: 'per month',
+			wordLimit,
+			limitPeriod: 'month',
+			features: getFeatures(price.metadata, wordLimit, 'month'),
+			limitations: [],
+			cta: `Upgrade to ${planName}`,
+			ctaLink: '/billing',
+			highlighted: false,
+			stripePriceId: price.id,
+			interval: 'monthly'
+		});
+	}
+
+	// If we have yearly prices, we could add them as separate plans or as toggle
+	// For now, we'll just use monthly prices
+
+	// Sort by price (cheapest first, but after free plans)
+	stripePlans.sort((a, b) => {
+		const priceA = parseInt(a.price.replace(/[^0-9]/g, '')) || 0;
+		const priceB = parseInt(b.price.replace(/[^0-9]/g, '')) || 0;
+		return priceA - priceB;
+	});
+
+	return [...staticPlans, ...stripePlans];
+}
+
+/**
+ * Get a specific price by ID for checkout
+ */
+export async function getStripePrice(priceId: string): Promise<StripePriceInfo | null> {
+	const prices = await fetchStripePrices();
+	return prices.find(p => p.id === priceId) || null;
+}
+
+/**
+ * Check if Stripe billing is configured
+ */
+export function isStripeConfigured(): boolean {
+	return Boolean(STRIPE_SECRET_KEY);
+}

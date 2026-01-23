@@ -1,4 +1,5 @@
 import type { PageServerLoad } from './$types';
+import { getPricingPlans, isStripeConfigured } from '$lib/server/billing';
 
 export const load: PageServerLoad = async () => {
 	const seo = {
@@ -7,76 +8,11 @@ export const load: PageServerLoad = async () => {
 		canonical: 'https://humanwriteup.com/pricing'
 	};
 
-	const plans = [
-		{
-			id: 'guest',
-			name: 'Guest',
-			description: 'Try without signing up',
-			price: 'Free',
-			priceNote: 'No account needed',
-			wordLimit: 300,
-			limitPeriod: 'day',
-			features: [
-				'300 words per day',
-				'AI text rewriting',
-				'AI content detection',
-				'Server-side processing',
-				'No data stored'
-			],
-			limitations: [
-				'No history saved',
-				'Basic support'
-			],
-			cta: 'Try Now',
-			ctaLink: '/ai-rewriter',
-			highlighted: false
-		},
-		{
-			id: 'free',
-			name: 'Free',
-			description: 'For individual creators',
-			price: 'Free',
-			priceNote: 'With account',
-			wordLimit: 500,
-			limitPeriod: 'day',
-			features: [
-				'500 words per day',
-				'AI text rewriting',
-				'AI content detection',
-				'Server-side processing',
-				'Rewrite history',
-				'Usage dashboard'
-			],
-			limitations: [
-				'Email support'
-			],
-			cta: 'Create Account',
-			ctaLink: '/dashboard',
-			highlighted: true
-		},
-		{
-			id: 'pro',
-			name: 'Pro',
-			description: 'For professionals & teams',
-			price: '$19',
-			priceNote: 'per month',
-			wordLimit: 50000,
-			limitPeriod: 'month',
-			features: [
-				'50,000 words per month',
-				'AI text rewriting',
-				'AI content detection',
-				'Server-side processing',
-				'Full history access',
-				'Priority support',
-				'API access (coming soon)'
-			],
-			limitations: [],
-			cta: 'Upgrade to Pro',
-			ctaLink: '/billing',
-			highlighted: false
-		}
-	];
+	// Fetch dynamic pricing from Stripe (with fallback to hardcoded)
+	const plans = await getPricingPlans();
+	
+	// Check if Stripe is configured for checkout
+	const stripeEnabled = isStripeConfigured();
 
-	return { seo, plans };
+	return { seo, plans, stripeEnabled };
 };

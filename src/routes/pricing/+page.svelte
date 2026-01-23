@@ -4,21 +4,30 @@
 	
 	export let data: PageData;
 	
-	const { seo, plans } = data;
+	const { seo, plans, stripeEnabled } = data;
 	
-	let checkoutLoading = false;
+	let checkoutLoading: string | null = null; // Track which plan is loading
 	
-	async function handleProUpgrade(event: Event) {
+	async function handleUpgrade(event: Event, priceId?: string, interval: 'monthly' | 'yearly' = 'monthly') {
 		event.preventDefault();
 		if (checkoutLoading) return;
 		
-		checkoutLoading = true;
+		const planId = priceId || interval;
+		checkoutLoading = planId;
 		
 		try {
+			const body: { priceId?: string; interval?: string } = {};
+			
+			if (priceId) {
+				body.priceId = priceId;
+			} else {
+				body.interval = interval;
+			}
+			
 			const response = await fetch('/api/stripe/checkout', {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ interval: 'monthly' })
+				body: JSON.stringify(body)
 			});
 			
 			const result = await response.json();
@@ -26,9 +35,9 @@
 			if (result.url) {
 				window.location.href = result.url;
 			} else if (result.error) {
-				// If not logged in, redirect to dashboard (which will prompt login)
+				// If not logged in, redirect to login
 				if (response.status === 401) {
-					goto('/dashboard');
+					goto('/login?redirect=/pricing');
 				} else {
 					alert(result.error);
 				}
@@ -36,7 +45,7 @@
 		} catch (error) {
 			alert('Failed to start checkout. Please try again.');
 		} finally {
-			checkoutLoading = false;
+			checkoutLoading = null;
 		}
 	}
 </script>
@@ -66,30 +75,13 @@
 		"applicationCategory": "UtilitiesApplication",
 		"operatingSystem": "Web",
 		"description": "AI text rewriting and detection tool",
-		"offers": [
-			{
-				"@type": "Offer",
-				"name": "Guest",
-				"price": "0",
-				"priceCurrency": "USD",
-				"description": "300 words per day, no account required"
-			},
-			{
-				"@type": "Offer",
-				"name": "Free",
-				"price": "0",
-				"priceCurrency": "USD",
-				"description": "500 words per day with account"
-			},
-			{
-				"@type": "Offer",
-				"name": "Pro",
-				"price": "19",
-				"priceCurrency": "USD",
-				"priceValidUntil": "2027-12-31",
-				"description": "50,000 words per month"
-			}
-		]
+		"offers": plans.map(plan => ({
+			"@type": "Offer",
+			"name": plan.name,
+			"price": plan.price === 'Free' ? "0" : plan.price.replace(/[^0-9.]/g, ''),
+			"priceCurrency": "USD",
+			"description": `${plan.wordLimit.toLocaleString()} words per ${plan.limitPeriod}`
+		}))
 	})}</script>`}
 </svelte:head>
 
@@ -146,15 +138,26 @@
 							{/each}
 						</ul>
 						
-						{#if plan.id === 'pro'}
+						{#if plan.stripePriceId && stripeEnabled}
+							<!-- Stripe plan with dynamic price ID -->
 							<button 
 								class="btn plan-cta btn-secondary"
-								on:click={handleProUpgrade}
-								disabled={checkoutLoading}
+								on:click={(e) => handleUpgrade(e, plan.stripePriceId, plan.interval)}
+								disabled={checkoutLoading !== null}
 							>
-								{checkoutLoading ? 'Loading...' : plan.cta}
+								{checkoutLoading === plan.stripePriceId ? 'Loading...' : plan.cta}
+							</button>
+						{:else if plan.id === 'pro' || plan.id.startsWith('stripe-')}
+							<!-- Fallback Pro plan (uses env price IDs) -->
+							<button 
+								class="btn plan-cta btn-secondary"
+								on:click={(e) => handleUpgrade(e, undefined, 'monthly')}
+								disabled={checkoutLoading !== null}
+							>
+								{checkoutLoading === 'monthly' ? 'Loading...' : plan.cta}
 							</button>
 						{:else}
+							<!-- Free/Guest plans -->
 							<a 
 								href={plan.ctaLink} 
 								class="btn plan-cta" 
