@@ -27,7 +27,8 @@
     "vite": "^5.0.0"
   },
   "dependencies": {
-    "@prisma/client": "^5.0.0"
+    "@prisma/client": "^5.0.0",
+    "stripe": "^20.2.0"
   },
   "type": "module"
 }
