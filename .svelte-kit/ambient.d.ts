@@ -53,7 +53,17 @@ declare module '$env/static/private' {
 	export const CURSOR_TRACE_ID: string;
 	export const DriverData: string;
 	export const EDITOR: string;
+<<<<<<< HEAD
 	export const EFC_11796_1592913036: string;
+=======
+	export const EFC_5112_1262719628: string;
+	export const EFC_5112_1592913036: string;
+	export const EFC_5112_2283032206: string;
+	export const EFC_5112_2775293581: string;
+	export const EFC_5112_3789132940: string;
+	export const FPS_BROWSER_APP_PROFILE_STRING: string;
+	export const FPS_BROWSER_USER_PROFILE_STRING: string;
+>>>>>>> 57e3ce600b019b29ece0a87de9d93a14196bbd00
 	export const GIT_ASKPASS: string;
 	export const HOME: string;
 	export const HOMEDRIVE: string;
@@ -174,7 +184,17 @@ declare module '$env/dynamic/private' {
 		CURSOR_TRACE_ID: string;
 		DriverData: string;
 		EDITOR: string;
+<<<<<<< HEAD
 		EFC_11796_1592913036: string;
+=======
+		EFC_5112_1262719628: string;
+		EFC_5112_1592913036: string;
+		EFC_5112_2283032206: string;
+		EFC_5112_2775293581: string;
+		EFC_5112_3789132940: string;
+		FPS_BROWSER_APP_PROFILE_STRING: string;
+		FPS_BROWSER_USER_PROFILE_STRING: string;
+>>>>>>> 57e3ce600b019b29ece0a87de9d93a14196bbd00
 		GIT_ASKPASS: string;
 		HOME: string;
 		HOMEDRIVE: string;
