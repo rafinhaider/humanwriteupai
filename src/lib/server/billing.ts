@@ -489,66 +489,15 @@ function getFeatures(metadata: Record<string, string>, wordLimit: number, interv
 }
 
 /**
- * Get pricing plans - fetches from Stripe with fallback to hardcoded
+ * Get pricing plans - fetches from Stripe (paid plans only)
  */
 export async function getPricingPlans(): Promise<PricingPlan[]> {
-	// Static plans (Guest and Free) - always present
-	const staticPlans: PricingPlan[] = [
-		{
-			id: 'guest',
-			name: 'Guest',
-			description: 'Try without signing up',
-			price: 'Free',
-			priceNote: 'No account needed',
-			wordLimit: 300,
-			limitPeriod: 'day',
-			features: [
-				'300 words per day',
-				'AI text rewriting',
-				'AI content detection',
-				'Server-side processing',
-				'No data stored'
-			],
-			limitations: [
-				'No history saved',
-				'Basic support'
-			],
-			cta: 'Try Now',
-			ctaLink: '/ai-rewriter',
-			highlighted: false
-		},
-		{
-			id: 'free',
-			name: 'Free',
-			description: 'For individual creators',
-			price: 'Free',
-			priceNote: 'With account',
-			wordLimit: 500,
-			limitPeriod: 'day',
-			features: [
-				'500 words per day',
-				'AI text rewriting',
-				'AI content detection',
-				'Server-side processing',
-				'Rewrite history',
-				'Usage dashboard'
-			],
-			limitations: [
-				'Email support'
-			],
-			cta: 'Create Account',
-			ctaLink: '/login',
-			highlighted: true
-		}
-	];
-
 	// Fetch Stripe prices
 	const stripePrices = await fetchStripePrices();
 
 	if (stripePrices.length === 0) {
-		// Fallback: return static plans with hardcoded Pro
+		// Fallback: return hardcoded Pro plan only
 		return [
-			...staticPlans,
 			{
 				id: 'pro',
 				name: 'Pro',
@@ -569,14 +518,13 @@ export async function getPricingPlans(): Promise<PricingPlan[]> {
 				limitations: [],
 				cta: 'Upgrade to Pro',
 				ctaLink: '/billing',
-				highlighted: false
+				highlighted: true
 			}
 		];
 	}
 
 	// Group prices by product and interval
 	const monthlyPrices = stripePrices.filter(p => p.interval === 'month' && p.intervalCount === 1);
-	const yearlyPrices = stripePrices.filter(p => p.interval === 'year' && p.intervalCount === 1);
 
 	// Create plans from Stripe prices
 	const stripePlans: PricingPlan[] = [];
@@ -598,23 +546,25 @@ export async function getPricingPlans(): Promise<PricingPlan[]> {
 			limitations: [],
 			cta: `Upgrade to ${planName}`,
 			ctaLink: '/billing',
-			highlighted: false,
+			highlighted: stripePlans.length === 0, // First plan is highlighted
 			stripePriceId: price.id,
 			interval: 'monthly'
 		});
 	}
 
-	// If we have yearly prices, we could add them as separate plans or as toggle
-	// For now, we'll just use monthly prices
-
-	// Sort by price (cheapest first, but after free plans)
+	// Sort by price (cheapest first)
 	stripePlans.sort((a, b) => {
 		const priceA = parseInt(a.price.replace(/[^0-9]/g, '')) || 0;
 		const priceB = parseInt(b.price.replace(/[^0-9]/g, '')) || 0;
 		return priceA - priceB;
 	});
 
-	return [...staticPlans, ...stripePlans];
+	// Highlight the first (cheapest) plan
+	if (stripePlans.length > 0) {
+		stripePlans[0].highlighted = true;
+	}
+
+	return stripePlans;
 }
 
 /**
