@@ -504,5 +504,5 @@ export const POST: RequestHandler = async ({ request }) => {
 
 // Force Node.js runtime (not Edge) for Prisma compatibility
 export const config = {
-	runtime: 'nodejs'
+	runtime: 'nodejs20.x'
 };
