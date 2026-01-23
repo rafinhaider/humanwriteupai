@@ -1,9 +1,44 @@
 <script lang="ts">
 	import type { PageData } from './$types';
+	import { goto } from '$app/navigation';
 	
 	export let data: PageData;
 	
 	const { seo, plans } = data;
+	
+	let checkoutLoading = false;
+	
+	async function handleProUpgrade(event: Event) {
+		event.preventDefault();
+		if (checkoutLoading) return;
+		
+		checkoutLoading = true;
+		
+		try {
+			const response = await fetch('/api/stripe/checkout', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ interval: 'monthly' })
+			});
+			
+			const result = await response.json();
+			
+			if (result.url) {
+				window.location.href = result.url;
+			} else if (result.error) {
+				// If not logged in, redirect to dashboard (which will prompt login)
+				if (response.status === 401) {
+					goto('/dashboard');
+				} else {
+					alert(result.error);
+				}
+			}
+		} catch (error) {
+			alert('Failed to start checkout. Please try again.');
+		} finally {
+			checkoutLoading = false;
+		}
+	}
 </script>
 
 <svelte:head>
@@ -111,14 +146,24 @@
 							{/each}
 						</ul>
 						
-						<a 
-							href={plan.ctaLink} 
-							class="btn plan-cta" 
-							class:btn-primary={plan.highlighted}
-							class:btn-secondary={!plan.highlighted}
-						>
-							{plan.cta}
-						</a>
+						{#if plan.id === 'pro'}
+							<button 
+								class="btn plan-cta btn-secondary"
+								on:click={handleProUpgrade}
+								disabled={checkoutLoading}
+							>
+								{checkoutLoading ? 'Loading...' : plan.cta}
+							</button>
+						{:else}
+							<a 
+								href={plan.ctaLink} 
+								class="btn plan-cta" 
+								class:btn-primary={plan.highlighted}
+								class:btn-secondary={!plan.highlighted}
+							>
+								{plan.cta}
+							</a>
+						{/if}
 					</div>
 				{/each}
 			</div>

@@ -1,43 +1,45 @@
 <script lang="ts">
 	import type { PageData } from './$types';
 	import { LoadingState } from '$lib/components';
+	import { onMount } from 'svelte';
+	import { goto } from '$app/navigation';
 	
 	export let data: PageData;
 	
-	// Use server data if available
-	const serverData = data.user;
+	// Derive subscription info from server data
+	$: hasSubscription = !!data.subscription;
+	$: isPro = data.subscription?.plan === 'pro' && 
+		(data.subscription?.status === 'ACTIVE' || data.subscription?.status === 'TRIALING');
+	$: subscriptionStatus = data.subscription?.status || 'none';
+	$: cancelAtPeriodEnd = data.subscription?.cancelAtPeriodEnd || false;
 	
-	// Subscription placeholder data
-	let subscription = {
-		plan: 'Free' as 'Free' | 'Pro' | 'Guest',
-		status: 'active' as 'active' | 'cancelled' | 'past_due',
-		wordLimit: 500,
-		limitPeriod: 'day' as 'day' | 'month',
-		price: 0,
-		nextBillingDate: null as string | null,
-		cancelledAt: null as string | null
+	// Computed subscription display data
+	$: subscription = {
+		plan: isPro ? 'Pro' : 'Free' as 'Free' | 'Pro',
+		status: mapStatus(subscriptionStatus, cancelAtPeriodEnd),
+		wordLimit: isPro ? (data.userPlan?.monthlyWordLimit || 50000) : 500,
+		limitPeriod: isPro ? 'month' : 'day' as 'day' | 'month',
+		price: isPro ? (data.userPlan?.price || 19) : 0,
+		nextBillingDate: data.subscription?.periodEnd || null,
+		cancelledAt: cancelAtPeriodEnd ? data.subscription?.periodEnd : null
 	};
 	
-	// Payment method placeholder
-	let paymentMethod = null as {
-		brand: string;
-		last4: string;
-		expMonth: number;
-		expYear: number;
-	} | null;
-	
-	// Billing history placeholder
-	let historyLoading = true;
-	let billingHistory: Array<{
-		id: string;
-		date: string;
-		description: string;
-		amount: number;
-		status: 'paid' | 'pending' | 'failed';
-	}> = [];
+	function mapStatus(status: string, cancelAtPeriodEnd: boolean): 'active' | 'cancelled' | 'past_due' {
+		if (cancelAtPeriodEnd) return 'cancelled';
+		switch (status) {
+			case 'ACTIVE':
+			case 'TRIALING':
+				return 'active';
+			case 'PAST_DUE':
+				return 'past_due';
+			case 'CANCELLED':
+			default:
+				return 'cancelled';
+		}
+	}
 	
 	// Available plans
-	const plans = [
+	$: plans = [
 		{
 			id: 'free',
 			name: 'Free',
@@ -47,7 +49,7 @@
 			wordLimit: 500,
 			limitPeriod: 'day',
 			features: ['500 words per day', 'AI text rewriting', 'AI detection'],
-			current: subscription.plan === 'Free'
+			current: !isPro
 		},
 		{
 			id: 'pro',
@@ -58,15 +60,26 @@
 			wordLimit: 50000,
 			limitPeriod: 'month',
 			features: ['50,000 words per month', 'AI text rewriting', 'AI detection', 'Priority support'],
-			current: subscription.plan === 'Pro',
+			current: isPro,
 			highlighted: true
 		}
 	];
 	
-	import { onMount } from 'svelte';
+	// Loading states
+	let upgradeLoading = false;
+	let portalLoading = false;
+	let historyLoading = true;
+	let billingHistory: Array<{
+		id: string;
+		date: string;
+		description: string;
+		amount: number;
+		status: 'paid' | 'pending' | 'failed';
+	}> = [];
 	
 	onMount(() => {
-		// Simulate loading billing history
+		// TODO: Fetch billing history from Stripe API
+		// For now, just set loading to false
 		setTimeout(() => {
 			historyLoading = false;
 		}, 500);
@@ -87,19 +100,58 @@
 		}).format(amount);
 	}
 	
-	function handleUpgrade() {
-		// Placeholder - would trigger Stripe checkout
-		alert('Upgrade functionality is not yet implemented.');
+	async function handleUpgrade() {
+		if (upgradeLoading) return;
+		upgradeLoading = true;
+		
+		try {
+			const response = await fetch('/api/stripe/checkout', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ interval: 'monthly' })
+			});
+			
+			const result = await response.json();
+			
+			if (result.url) {
+				window.location.href = result.url;
+			} else if (result.error) {
+				alert(result.error);
+			}
+		} catch (error) {
+			alert('Failed to start checkout. Please try again.');
+		} finally {
+			upgradeLoading = false;
+		}
 	}
 	
-	function handleManageSubscription() {
-		// Placeholder - would open Stripe customer portal
-		alert('Subscription management is not yet implemented.');
+	async function handleManageSubscription() {
+		if (portalLoading) return;
+		portalLoading = true;
+		
+		try {
+			const response = await fetch('/api/stripe/portal', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' }
+			});
+			
+			const result = await response.json();
+			
+			if (result.url) {
+				window.location.href = result.url;
+			} else if (result.error) {
+				alert(result.error);
+			}
+		} catch (error) {
+			alert('Failed to open billing portal. Please try again.');
+		} finally {
+			portalLoading = false;
+		}
 	}
 	
 	function handleUpdatePaymentMethod() {
-		// Placeholder - would open payment method update
-		alert('Payment method update is not yet implemented.');
+		// Use the portal for payment method updates
+		handleManageSubscription();
 	}
 </script>
 
@@ -171,12 +223,12 @@
 						
 						<div class="panel-actions">
 							{#if subscription.plan === 'Free'}
-								<button class="btn btn-primary" on:click={handleUpgrade}>
-									Upgrade to Pro
+								<button class="btn btn-primary" on:click={handleUpgrade} disabled={upgradeLoading}>
+									{upgradeLoading ? 'Loading...' : 'Upgrade to Pro'}
 								</button>
 							{:else}
-								<button class="btn btn-secondary" on:click={handleManageSubscription}>
-									Manage Subscription
+								<button class="btn btn-secondary" on:click={handleManageSubscription} disabled={portalLoading}>
+									{portalLoading ? 'Loading...' : 'Manage Subscription'}
 								</button>
 							{/if}
 						</div>
@@ -222,13 +274,18 @@
 										{/each}
 									</ul>
 									
-									{#if plan.current}
-										<button class="btn btn-secondary" disabled>Current Plan</button>
-									{:else if plan.id === 'pro'}
-										<button class="btn btn-primary" on:click={handleUpgrade}>Upgrade</button>
-									{:else}
-										<button class="btn btn-secondary" disabled>Downgrade</button>
-									{/if}
+								{#if plan.current}
+									<button class="btn btn-secondary" disabled>Current Plan</button>
+								{:else if plan.id === 'pro'}
+									<button class="btn btn-primary" on:click={handleUpgrade} disabled={upgradeLoading}>
+										{upgradeLoading ? 'Loading...' : 'Upgrade'}
+									</button>
+								{:else}
+									<!-- Downgrade handled via Stripe portal -->
+									<button class="btn btn-secondary" on:click={handleManageSubscription} disabled={portalLoading || !data.hasStripeCustomer}>
+										{portalLoading ? 'Loading...' : 'Manage Plan'}
+									</button>
+								{/if}
 								</div>
 							{/each}
 						</div>
