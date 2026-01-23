@@ -250,11 +250,10 @@
 	
 	.plans-grid {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(320px, 400px));
+		grid-template-columns: repeat(3, 1fr);
 		gap: var(--space-6);
-		max-width: 1100px;
+		max-width: 1200px;
 		margin: 0 auto;
-		justify-content: center;
 	}
 	
 	/* Plan Card */
@@ -448,8 +447,16 @@
 	/* Responsive */
 	@media (max-width: 1024px) {
 		.plans-grid {
+			grid-template-columns: repeat(2, 1fr);
+			max-width: 800px;
+		}
+	}
+	
+	@media (max-width: 768px) {
+		.plans-grid {
 			grid-template-columns: 1fr;
 			max-width: 400px;
+			margin: 0 auto;
 		}
 	}
 	
