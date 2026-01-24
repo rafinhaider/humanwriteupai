@@ -7,6 +7,37 @@
 	const { seo, plans, stripeEnabled } = data;
 	
 	let checkoutLoading: string | null = null; // Track which plan is loading
+	let billingInterval: 'monthly' | 'yearly' = 'monthly'; // Toggle state
+	
+	// Check if any plan has yearly pricing
+	$: hasYearlyPricing = plans.some(plan => plan.yearlyStripePriceId);
+	
+	// Debug: log when interval changes
+	$: console.log('Billing interval:', billingInterval, 'Plans with yearly:', plans.filter(p => p.yearlyPrice).map(p => ({ name: p.name, yearly: p.yearlyPrice })));
+	
+	// Get the active price ID based on billing interval
+	function getActivePriceId(plan: typeof plans[0]): string | undefined {
+		if (billingInterval === 'yearly' && plan.yearlyStripePriceId) {
+			return plan.yearlyStripePriceId;
+		}
+		return plan.stripePriceId;
+	}
+	
+	// Get display price based on billing interval
+	function getDisplayPrice(plan: typeof plans[0]): string {
+		if (billingInterval === 'yearly' && plan.yearlyPrice) {
+			return plan.yearlyPrice;
+		}
+		return plan.price;
+	}
+	
+	// Get price note based on billing interval
+	function getPriceNote(plan: typeof plans[0]): string {
+		if (billingInterval === 'yearly' && plan.yearlyPriceNote) {
+			return plan.yearlyPriceNote;
+		}
+		return plan.priceNote;
+	}
 	
 	async function handleUpgrade(event: Event, priceId?: string, interval: 'monthly' | 'yearly' = 'monthly') {
 		event.preventDefault();
@@ -91,12 +122,33 @@
 		<div class="container">
 			<h1>Simple, transparent pricing</h1>
 			<p class="hero-subtext">Start free. Upgrade when you need more. No hidden fees.</p>
+			
+			{#if hasYearlyPricing}
+				<div class="billing-toggle">
+					<button 
+						class="toggle-option" 
+						class:active={billingInterval === 'monthly'}
+						on:click={() => billingInterval = 'monthly'}
+					>
+						Monthly
+					</button>
+					<button 
+						class="toggle-option" 
+						class:active={billingInterval === 'yearly'}
+						on:click={() => billingInterval = 'yearly'}
+					>
+						Yearly
+						<span class="save-badge">Save 20%</span>
+					</button>
+				</div>
+			{/if}
 		</div>
 	</section>
 	
 	<!-- Plans Section -->
 	<section class="plans-section">
 		<div class="container">
+			{#key billingInterval}
 			<div class="plans-grid">
 				{#each plans as plan}
 					<div class="plan-card glass-card-static" class:highlighted={plan.highlighted}>
@@ -110,8 +162,8 @@
 						</div>
 						
 						<div class="plan-pricing">
-							<span class="plan-price">{plan.price}</span>
-							<span class="plan-price-note">{plan.priceNote}</span>
+							<span class="plan-price">{billingInterval === 'yearly' && plan.yearlyPrice ? plan.yearlyPrice : plan.price}</span>
+							<span class="plan-price-note">{billingInterval === 'yearly' && plan.yearlyPriceNote ? plan.yearlyPriceNote : plan.priceNote}</span>
 						</div>
 						
 						<div class="plan-limit">
@@ -138,23 +190,26 @@
 							{/each}
 						</ul>
 						
-						{#if plan.stripePriceId && stripeEnabled}
+						{#if (plan.stripePriceId || plan.yearlyStripePriceId) && stripeEnabled}
 							<!-- Stripe plan with dynamic price ID -->
+							{@const activePriceId = getActivePriceId(plan)}
 							<button 
-								class="btn plan-cta btn-secondary"
-								on:click={(e) => handleUpgrade(e, plan.stripePriceId, plan.interval)}
+								class="btn plan-cta" 
+								class:btn-primary={plan.highlighted}
+								class:btn-secondary={!plan.highlighted}
+								on:click={(e) => handleUpgrade(e, activePriceId, billingInterval)}
 								disabled={checkoutLoading !== null}
 							>
-								{checkoutLoading === plan.stripePriceId ? 'Loading...' : plan.cta}
+								{checkoutLoading === activePriceId ? 'Loading...' : plan.cta}
 							</button>
 						{:else if plan.id === 'pro' || plan.id.startsWith('stripe-')}
 							<!-- Fallback Pro plan (uses env price IDs) -->
 							<button 
 								class="btn plan-cta btn-secondary"
-								on:click={(e) => handleUpgrade(e, undefined, 'monthly')}
+								on:click={(e) => handleUpgrade(e, undefined, billingInterval)}
 								disabled={checkoutLoading !== null}
 							>
-								{checkoutLoading === 'monthly' ? 'Loading...' : plan.cta}
+								{checkoutLoading === billingInterval ? 'Loading...' : plan.cta}
 							</button>
 						{:else}
 							<!-- Free/Guest plans -->
@@ -170,6 +225,7 @@
 					</div>
 				{/each}
 			</div>
+			{/key}
 		</div>
 	</section>
 	
@@ -240,6 +296,50 @@
 		color: var(--color-text-secondary);
 		max-width: 500px;
 		margin: 0 auto;
+	}
+	
+	/* Billing Toggle */
+	.billing-toggle {
+		display: inline-flex;
+		gap: var(--space-1);
+		padding: var(--space-1);
+		background: var(--color-bg-tertiary);
+		border-radius: var(--radius-full);
+		margin-top: var(--space-8);
+	}
+	
+	.toggle-option {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-2);
+		padding: var(--space-2) var(--space-5);
+		border: none;
+		background: transparent;
+		color: var(--color-text-secondary);
+		font-size: var(--font-size-sm);
+		font-weight: var(--font-weight-medium);
+		border-radius: var(--radius-full);
+		cursor: pointer;
+		transition: all 0.2s ease;
+	}
+	
+	.toggle-option:hover {
+		color: var(--color-text-primary);
+	}
+	
+	.toggle-option.active {
+		background: var(--color-bg-primary);
+		color: var(--color-text-primary);
+		box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+	}
+	
+	.save-badge {
+		padding: var(--space-0-5) var(--space-2);
+		background: var(--color-success);
+		color: white;
+		font-size: var(--font-size-xs);
+		font-weight: var(--font-weight-semibold);
+		border-radius: var(--radius-full);
 	}
 	
 	/* Plans Grid */

@@ -428,6 +428,10 @@ export interface PricingPlan {
 	highlighted: boolean;
 	stripePriceId?: string;
 	interval?: 'monthly' | 'yearly';
+	// Yearly pricing option (if available)
+	yearlyPrice?: string;
+	yearlyPriceNote?: string;
+	yearlyStripePriceId?: string;
 }
 
 // Cache for Stripe prices (5 minute TTL)
@@ -538,7 +542,7 @@ function getFeatures(metadata: Record<string, string>, wordLimit: number, interv
 }
 
 /**
- * Get pricing plans - fetches from Stripe (paid plans only)
+ * Get pricing plans - fetches from Stripe, groups by product with monthly/yearly options
  */
 export async function getPricingPlans(): Promise<PricingPlan[]> {
 	// Fetch Stripe prices
@@ -572,48 +576,91 @@ export async function getPricingPlans(): Promise<PricingPlan[]> {
 		];
 	}
 
-	// Group prices by product and interval
-	const monthlyPrices = stripePrices.filter(p => p.interval === 'month' && p.intervalCount === 1);
+	// Group prices by product ID
+	const productPrices = new Map<string, { 
+		product: { id: string; name: string; description: string | null; metadata: Record<string, string> };
+		monthly?: StripePriceInfo;
+		yearly?: StripePriceInfo;
+	}>();
 
-	// Create plans from Stripe prices
-	const stripePlans: PricingPlan[] = [];
-
-	// Add monthly plans
-	for (const price of monthlyPrices) {
-		const wordLimit = getWordLimit(price.metadata);
-		const planName = price.metadata.plan_name || price.productName;
+	for (const price of stripePrices) {
+		const existing = productPrices.get(price.productId);
 		
-		stripePlans.push({
-			id: `stripe-${price.id}`,
+		if (!existing) {
+			productPrices.set(price.productId, {
+				product: {
+					id: price.productId,
+					name: price.productName,
+					description: price.productDescription,
+					metadata: price.metadata
+				},
+				monthly: price.interval === 'month' ? price : undefined,
+				yearly: price.interval === 'year' ? price : undefined
+			});
+		} else {
+			if (price.interval === 'month' && !existing.monthly) {
+				existing.monthly = price;
+			} else if (price.interval === 'year' && !existing.yearly) {
+				existing.yearly = price;
+			}
+		}
+	}
+
+	// Create plans from grouped products
+	const plans: PricingPlan[] = [];
+
+	for (const [productId, data] of productPrices) {
+		// Prefer monthly price for display, fallback to yearly
+		const primaryPrice = data.monthly || data.yearly;
+		if (!primaryPrice) continue;
+
+		const wordLimit = getWordLimit(data.product.metadata);
+		const planName = data.product.metadata.plan_name || data.product.name;
+		const isMonthlyPrimary = !!data.monthly;
+
+		const plan: PricingPlan = {
+			id: `stripe-${productId}`,
 			name: planName,
-			description: price.productDescription || 'For professionals & teams',
-			price: formatPrice(price.unitAmount, price.currency),
+			description: data.product.description || 'For professionals & teams',
+			price: isMonthlyPrimary && data.monthly 
+				? formatPrice(data.monthly.unitAmount, data.monthly.currency)
+				: formatPrice((data.yearly?.unitAmount || 0) / 12, data.yearly?.currency || 'usd'),
 			priceNote: 'per month',
 			wordLimit,
 			limitPeriod: 'month',
-			features: getFeatures(price.metadata, wordLimit, 'month'),
+			features: getFeatures(data.product.metadata, wordLimit, 'month'),
 			limitations: [],
 			cta: `Upgrade to ${planName}`,
 			ctaLink: '/billing',
-			highlighted: stripePlans.length === 0, // First plan is highlighted
-			stripePriceId: price.id,
+			highlighted: false,
+			stripePriceId: data.monthly?.id,
 			interval: 'monthly'
-		});
+		};
+
+		// Add yearly pricing if available
+		if (data.yearly) {
+			plan.yearlyPrice = formatPrice(data.yearly.unitAmount, data.yearly.currency);
+			plan.yearlyPriceNote = 'per year';
+			plan.yearlyStripePriceId = data.yearly.id;
+		}
+
+		plans.push(plan);
 	}
 
-	// Sort by price (cheapest first)
-	stripePlans.sort((a, b) => {
+	// Sort by monthly price (cheapest first)
+	plans.sort((a, b) => {
 		const priceA = parseInt(a.price.replace(/[^0-9]/g, '')) || 0;
 		const priceB = parseInt(b.price.replace(/[^0-9]/g, '')) || 0;
 		return priceA - priceB;
 	});
 
-	// Highlight the first (cheapest) plan
-	if (stripePlans.length > 0) {
-		stripePlans[0].highlighted = true;
+	// Highlight the middle plan (or first if only one)
+	const highlightIndex = plans.length > 1 ? Math.floor(plans.length / 2) : 0;
+	if (plans.length > 0) {
+		plans[highlightIndex].highlighted = true;
 	}
 
-	return stripePlans;
+	return plans;
 }
 
 /**
