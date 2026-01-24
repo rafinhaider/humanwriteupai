@@ -4,13 +4,14 @@
 import Stripe from 'stripe';
 import { prisma } from '$lib/db/prisma';
 import { SubscriptionStatus } from '@prisma/client';
+import { STRIPE_SECRET_KEY, STRIPE_PRICE_PRO_MONTHLY, STRIPE_PRICE_PRO_YEARLY } from '$env/static/private';
+import { PUBLIC_SITE_URL } from '$env/static/public';
 
 // ============================================================================
 // Configuration
 // ============================================================================
 
-const STRIPE_SECRET_KEY = process.env.STRIPE_SECRET_KEY;
-const PUBLIC_SITE_URL = process.env.PUBLIC_SITE_URL || 'http://localhost:5173';
+const siteUrl = PUBLIC_SITE_URL || 'http://localhost:5173';
 
 if (!STRIPE_SECRET_KEY) {
 	console.error('[Billing] STRIPE_SECRET_KEY is not configured');
@@ -19,10 +20,6 @@ if (!STRIPE_SECRET_KEY) {
 const stripe = new Stripe(STRIPE_SECRET_KEY || '', {
 	apiVersion: '2025-01-27.acacia'
 });
-
-// Price IDs - configure these in your environment
-const STRIPE_PRICE_PRO_MONTHLY = process.env.STRIPE_PRICE_PRO_MONTHLY;
-const STRIPE_PRICE_PRO_YEARLY = process.env.STRIPE_PRICE_PRO_YEARLY;
 
 // ============================================================================
 // Types
@@ -210,8 +207,8 @@ export async function createCheckoutSession(
 					quantity: 1
 				}
 			],
-			success_url: successUrl || `${PUBLIC_SITE_URL}/billing?success=true`,
-			cancel_url: cancelUrl || `${PUBLIC_SITE_URL}/pricing?canceled=true`,
+			success_url: successUrl || `${siteUrl}/billing?success=true`,
+			cancel_url: cancelUrl || `${siteUrl}/pricing?canceled=true`,
 			subscription_data: {
 				metadata: {
 					userId
@@ -258,7 +255,7 @@ export async function createCustomerPortalSession(
 	try {
 		const session = await stripe.billingPortal.sessions.create({
 			customer: user.stripeCustomerId,
-			return_url: returnUrl || `${PUBLIC_SITE_URL}/billing`
+			return_url: returnUrl || `${siteUrl}/billing`
 		});
 
 		return { success: true, url: session.url };

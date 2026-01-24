@@ -15,9 +15,10 @@ import { json } from '@sveltejs/kit';
 import { prisma } from '$lib/db/prisma';
 import Stripe from 'stripe';
 import { requireEmailVerified } from '$lib/server/auth-guard';
+import { STRIPE_SECRET_KEY } from '$env/static/private';
+import { PUBLIC_SITE_URL } from '$env/static/public';
 
-const STRIPE_SECRET_KEY = process.env.STRIPE_SECRET_KEY;
-const PUBLIC_SITE_URL = process.env.PUBLIC_SITE_URL || 'http://localhost:5173';
+const siteUrl = PUBLIC_SITE_URL || 'http://localhost:5173';
 
 // Lazy-init Stripe to avoid issues if key not present
 let stripe: Stripe | null = null;
@@ -74,7 +75,7 @@ export const POST: RequestHandler = async ({ locals }) => {
 	try {
 		const session = await stripeClient.billingPortal.sessions.create({
 			customer: stripeCustomerId,
-			return_url: `${PUBLIC_SITE_URL}/account`
+			return_url: `${siteUrl}/account`
 		});
 
 		return json({ url: session.url });

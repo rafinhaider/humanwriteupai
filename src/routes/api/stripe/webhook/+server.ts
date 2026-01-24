@@ -2,19 +2,16 @@ import type { RequestHandler } from './$types';
 import Stripe from 'stripe';
 import { prisma } from '$lib/db/prisma';
 import { SubscriptionStatus, PaymentProvider } from '@prisma/client';
+import { STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, STRIPE_PRICE_PRO_MONTHLY, STRIPE_PRICE_PRO_YEARLY } from '$env/static/private';
 
 // ============================================================================
 // Configuration
 // ============================================================================
 
-const STRIPE_SECRET_KEY = process.env.STRIPE_SECRET_KEY;
-const STRIPE_WEBHOOK_SECRET = process.env.STRIPE_WEBHOOK_SECRET;
-
 // Price ID to plan mapping - add your price IDs here
-// TODO: Move these to env vars (STRIPE_PRICE_PRO_MONTHLY, STRIPE_PRICE_PRO_YEARLY) if not already set
 const PAID_PRICE_IDS = new Set([
-	process.env.STRIPE_PRICE_PRO_MONTHLY,
-	process.env.STRIPE_PRICE_PRO_YEARLY
+	STRIPE_PRICE_PRO_MONTHLY,
+	STRIPE_PRICE_PRO_YEARLY
 ].filter(Boolean));
 
 // Fallback: treat any price ID as "pro" if no specific IDs are configured
