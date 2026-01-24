@@ -14,6 +14,7 @@
 import { redirect, fail } from '@sveltejs/kit';
 import type { PageServerLoad, Actions } from './$types';
 import { PUBLIC_SITE_URL } from '$env/static/public';
+import { ensureUserInDatabase } from '$lib/server/user-sync';
 
 export const load: PageServerLoad = async ({ locals, url }) => {
 	// If user is already logged in, redirect appropriately
@@ -67,6 +68,17 @@ export const actions: Actions = {
 
 		// Login successful
 		if (data.user) {
+			// Sync user to database (ensures User record exists)
+			// This is a fallback for users who registered before the sync was added
+			try {
+				if (data.user.email) {
+					await ensureUserInDatabase(data.user.id, data.user.email);
+				}
+			} catch (syncError) {
+				console.error('[Auth] Failed to sync user to database:', syncError);
+				// Continue anyway - login was successful
+			}
+
 			// Check if email is verified
 			const isVerified = data.user.email_confirmed_at !== null;
 			

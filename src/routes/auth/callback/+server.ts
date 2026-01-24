@@ -12,6 +12,7 @@
 
 import { redirect } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
+import { ensureUserInDatabase } from '$lib/server/user-sync';
 
 export const GET: RequestHandler = async ({ url, locals }) => {
 	const code = url.searchParams.get('code');
@@ -36,6 +37,17 @@ export const GET: RequestHandler = async ({ url, locals }) => {
 		}
 
 		if (data.user) {
+			// Sync user to database (ensures User record exists)
+			// This handles both OAuth signups and email verification callbacks
+			try {
+				if (data.user.email) {
+					await ensureUserInDatabase(data.user.id, data.user.email);
+				}
+			} catch (syncError) {
+				console.error('[Auth Callback] Failed to sync user to database:', syncError);
+				// Continue anyway - user can still authenticate
+			}
+
 			// Check if user is verified (Google users are always verified)
 			const isGoogleUser = data.user.app_metadata?.provider === 'google' ||
 				data.user.app_metadata?.providers?.includes('google');

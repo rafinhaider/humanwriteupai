@@ -15,6 +15,7 @@
 import { redirect, fail } from '@sveltejs/kit';
 import type { PageServerLoad, Actions } from './$types';
 import { PUBLIC_SITE_URL } from '$env/static/public';
+import { ensureUserInDatabase } from '$lib/server/user-sync';
 
 export const load: PageServerLoad = async ({ locals, url }) => {
 	// If user is already logged in, redirect appropriately
@@ -103,6 +104,15 @@ export const actions: Actions = {
 		// User created successfully
 		// OPTION A: User can log in immediately, but is restricted until verified
 		if (data.user) {
+			// Sync user to database (creates User record with Supabase user ID)
+			try {
+				await ensureUserInDatabase(data.user.id, email);
+			} catch (syncError) {
+				console.error('[Auth] Failed to sync user to database:', syncError);
+				// Don't fail registration if sync fails - user can still use the app
+				// The sync will be retried on next login or callback
+			}
+			
 			// Redirect to check-email page to prompt verification
 			throw redirect(302, '/check-email');
 		}
