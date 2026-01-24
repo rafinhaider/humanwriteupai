@@ -1,13 +1,31 @@
+/**
+ * AI Detector Page - Server Load
+ * 
+ * This page is publicly accessible (SEO page).
+ * Unverified users can use the tool with guest limits (OPTION A).
+ * A verification banner is shown to logged-in unverified users.
+ * 
+ * Supabase Auth is the ONLY source of truth for authentication.
+ */
+
 import type { PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async () => {
-	// AI Detector server load - SEO metadata
-	// No API calls on load per Phase 3 constraints
+export const load: PageServerLoad = async ({ locals }) => {
+	// Determine if we should show the verification banner
+	// Show banner if: logged in but NOT verified
+	const showVerificationBanner = locals.user !== null && !locals.user.isEmailVerified;
+
 	return {
 		seo: {
-			title: 'AI Content Detector - Analyze Text for AI Probability',
-			description: 'Analyze text to receive an informational AI detection score. Results are experimental estimates only and should not be relied upon as definitive proof.',
+			title: 'AI Content Detector - Check for AI-Generated Text',
+			description: 'Analyze text to get an informational AI detection score. Results are experimental estimates only.',
 			canonical: 'https://humanwriteup.com/ai-detector'
-		}
+		},
+		// User info for UI (banner display)
+		user: locals.user ? {
+			email: locals.user.email,
+			isEmailVerified: locals.user.isEmailVerified
+		} : null,
+		showVerificationBanner
 	};
 };

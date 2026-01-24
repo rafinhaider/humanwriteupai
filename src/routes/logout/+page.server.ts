@@ -1,17 +1,19 @@
+/**
+ * /logout - Legacy logout route redirect
+ * 
+ * Redirects to the new Supabase Auth logout route.
+ * Kept for backward compatibility with existing links.
+ */
+
 import { redirect } from '@sveltejs/kit';
-import type { PageServerLoad, Actions } from './$types';
-import { logout } from '$lib/server/auth';
+import type { PageServerLoad } from './$types';
 
-// Handle GET request - redirect to home with logout action
-export const load: PageServerLoad = async ({ cookies }) => {
-	await logout(cookies);
-	throw redirect(302, '/');
-};
-
-// Handle POST request for form-based logout
-export const actions: Actions = {
-	default: async ({ cookies }) => {
-		await logout(cookies);
-		throw redirect(302, '/');
+export const load: PageServerLoad = async ({ locals }) => {
+	// Sign out via Supabase
+	if (locals.user) {
+		await locals.supabase.auth.signOut();
 	}
+	
+	// Redirect to home
+	throw redirect(302, '/');
 };

@@ -1,3 +1,15 @@
+/**
+ * Billing Page - Protected Route
+ * 
+ * Access Control (OPTION A):
+ * - Not logged in → redirect to /auth/login
+ * - Logged in but NOT verified → redirect to /check-email
+ * - Verified users → allowed
+ * 
+ * Supabase Auth is the ONLY source of truth for authentication.
+ * Email verification is mandatory for billing access.
+ */
+
 import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 import { getSubscription, getAvailablePrices } from '$lib/server/billing';
@@ -7,7 +19,12 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	// Require authentication for billing page
 	if (!locals.user) {
 		const redirectTo = encodeURIComponent(url.pathname);
-		throw redirect(302, `/login?redirect=${redirectTo}`);
+		throw redirect(302, `/auth/login?redirect=${redirectTo}`);
+	}
+
+	// Require email verification (OPTION A)
+	if (!locals.user.isEmailVerified) {
+		throw redirect(302, '/check-email');
 	}
 
 	// Get subscription info

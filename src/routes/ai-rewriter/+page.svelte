@@ -149,6 +149,22 @@
 </svelte:head>
 
 <div class="rewriter-page">
+	<!-- Email Verification Banner (shown to logged-in unverified users) -->
+	{#if data.showVerificationBanner}
+		<div class="verification-banner">
+			<div class="container">
+				<div class="verification-content">
+					<svg class="verification-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+						<rect x="2" y="4" width="20" height="16" rx="2"></rect>
+						<path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path>
+					</svg>
+					<span class="verification-text">Verify your email to unlock full access, history, and billing.</span>
+					<a href="/check-email" class="verification-link">Verify now</a>
+				</div>
+			</div>
+		</div>
+	{/if}
+	
 	<!-- Page Header -->
 	<section class="page-header">
 		<div class="container">
@@ -309,6 +325,58 @@
 	.rewriter-page {
 		min-height: calc(100vh - 52px - 300px);
 		padding-bottom: var(--space-16);
+	}
+	
+	/* Email Verification Banner */
+	.verification-banner {
+		background: linear-gradient(90deg, rgba(0, 122, 255, 0.08) 0%, rgba(52, 199, 89, 0.08) 100%);
+		border-bottom: 1px solid rgba(0, 122, 255, 0.15);
+		padding: var(--space-3) 0;
+	}
+	
+	.verification-content {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: var(--space-3);
+		flex-wrap: wrap;
+	}
+	
+	.verification-icon {
+		color: var(--color-accent);
+		flex-shrink: 0;
+	}
+	
+	.verification-text {
+		font-size: var(--font-size-sm);
+		color: var(--color-text-secondary);
+	}
+	
+	.verification-link {
+		font-size: var(--font-size-sm);
+		font-weight: var(--font-weight-medium);
+		color: var(--color-accent);
+		text-decoration: none;
+		padding: var(--space-1) var(--space-3);
+		background: rgba(0, 122, 255, 0.1);
+		border-radius: var(--radius-full);
+		transition: background var(--transition-fast);
+	}
+	
+	.verification-link:hover {
+		background: rgba(0, 122, 255, 0.15);
+	}
+	
+	@media (max-width: 480px) {
+		.verification-content {
+			flex-direction: column;
+			text-align: center;
+			gap: var(--space-2);
+		}
+		
+		.verification-text {
+			font-size: var(--font-size-xs);
+		}
 	}
 	
 	/* Page Header */

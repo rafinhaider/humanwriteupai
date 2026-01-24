@@ -1,6 +1,19 @@
+/**
+ * POST /api/rewrite - AI Text Rewriter
+ * 
+ * Access Control (OPTION A - Guest Fallback):
+ * - Guest (not logged in) → use fingerprint for tracking, guest limits
+ * - Logged in + NOT verified → TREAT AS GUEST (fingerprint, guest limits, no history)
+ * - Logged in + verified → normal user flow (userId, user limits, history)
+ * 
+ * Supabase Auth is the ONLY source of truth for authentication.
+ * Unverified users operate in Guest mode for AI tools.
+ */
+
 import type { RequestHandler } from './$types';
 import { rewriteText, isRewriteError, type RewriteMode, type ReadingLevel } from '$lib/server/rewriter.service';
 import { enforceRateLimit } from '$lib/server/rateLimit';
+import { getEffectiveIdentifier } from '$lib/server/auth-guard';
 
 // ============================================================================
 // Constants
@@ -146,12 +159,16 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 
 	const { text, mode, preserveMeaning, targetReadingLevel } = validation;
 
-	// 4. Call rewriter service
+	// 4. Get effective identifier (handles guest fallback for unverified users)
+	// OPTION A: Unverified users are treated as guests
+	const identifier = getEffectiveIdentifier(locals);
+
+	// 5. Call rewriter service
 	// The service handles: input validation, usage limit checks, vendor API call, usage logging
 	const result = await rewriteText({
 		text,
-		userId: locals.user?.id,
-		fingerprint: locals.fingerprint || undefined,
+		userId: identifier.userId,
+		fingerprint: identifier.fingerprint,
 		ip: locals.ip,
 		options: {
 			mode,
@@ -160,7 +177,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 		}
 	});
 
-	// 5. Return response
+	// 6. Return response
 	if (isRewriteError(result)) {
 		return new Response(
 			JSON.stringify({ error: result.message }),

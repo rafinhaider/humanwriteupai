@@ -1,12 +1,24 @@
+/**
+ * POST /api/stripe/checkout - Create a Stripe Checkout session
+ * 
+ * Protected Route - Requires:
+ * - Authentication (logged in)
+ * - Email verification
+ * 
+ * Supabase Auth is the ONLY source of truth for authentication.
+ * Email verification is mandatory for billing operations.
+ */
+
 import type { RequestHandler } from './$types';
 import { createCheckoutSession, getAvailablePrices } from '$lib/server/billing';
 import { json } from '@sveltejs/kit';
+import { requireEmailVerified } from '$lib/server/auth-guard';
 
-// POST /api/stripe/checkout - Create a Stripe Checkout session
 export const POST: RequestHandler = async ({ request, locals }) => {
-	// Require authentication
-	if (!locals.user) {
-		return json({ error: 'Please sign in to subscribe' }, { status: 401 });
+	// Require authentication AND email verification
+	const authError = requireEmailVerified(locals);
+	if (authError) {
+		return authError;
 	}
 
 	let body: { priceId?: string; interval?: 'monthly' | 'yearly' };
@@ -33,7 +45,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 		return json({ error: 'No price configured. Please contact support.' }, { status: 500 });
 	}
 
-	const result = await createCheckoutSession(locals.user.id, priceId);
+	const result = await createCheckoutSession(locals.user!.id, priceId);
 
 	if (!result.success) {
 		return json({ error: result.error }, { status: 400 });

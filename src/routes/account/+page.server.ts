@@ -1,14 +1,31 @@
+/**
+ * Account Page - Protected Route
+ * 
+ * Access Control (OPTION A):
+ * - Not logged in → redirect to /auth/login
+ * - Logged in but NOT verified → redirect to /check-email
+ * - Verified users → allowed
+ * 
+ * Supabase Auth is the ONLY source of truth for authentication.
+ * Email verification is mandatory for account access.
+ */
+
 import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
-import { getSubscription, type SubscriptionInfo } from '$lib/server/billing';
-import { getUsageStats, type UsageStats } from '$lib/server/usage';
+import { getSubscription } from '$lib/server/billing';
+import { getUsageStats } from '$lib/server/usage';
 import { prisma } from '$lib/db/prisma';
 
 export const load: PageServerLoad = async ({ locals, url }) => {
 	// Require authentication for account page
 	if (!locals.user) {
 		const redirectTo = encodeURIComponent(url.pathname);
-		throw redirect(302, `/login?redirect=${redirectTo}`);
+		throw redirect(302, `/auth/login?redirect=${redirectTo}`);
+	}
+
+	// Require email verification (OPTION A)
+	if (!locals.user.isEmailVerified) {
+		throw redirect(302, '/check-email');
 	}
 
 	// Fetch subscription and usage data in parallel
@@ -51,7 +68,11 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	}
 
 	return {
-		user: locals.user,
+		user: {
+			id: locals.user.id,
+			email: locals.user.email,
+			isEmailVerified: locals.user.isEmailVerified
+		},
 		billing: {
 			planName,
 			subscriptionStatus,

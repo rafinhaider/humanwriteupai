@@ -1,6 +1,23 @@
+/**
+ * POST /api/detect - AI Detector
+ * 
+ * Access Control (OPTION A - Guest Fallback):
+ * - Guest (not logged in) → use fingerprint for tracking, guest limits
+ * - Logged in + NOT verified → TREAT AS GUEST (fingerprint, guest limits, no history)
+ * - Logged in + verified → normal user flow (userId, user limits, history)
+ * 
+ * Supabase Auth is the ONLY source of truth for authentication.
+ * Unverified users operate in Guest mode for AI tools.
+ * 
+ * IMPORTANT: AI detection tools are experimental and inconsistent.
+ * Results are informational only. NEVER return pass/fail labels.
+ * NEVER promise or claim accuracy.
+ */
+
 import type { RequestHandler } from './$types';
 import { detectAI, isDetectError } from '$lib/server/detector.service';
 import { enforceRateLimit } from '$lib/server/rateLimit';
+import { getEffectiveIdentifier } from '$lib/server/auth-guard';
 
 // ============================================================================
 // Validation Helpers
@@ -44,10 +61,6 @@ function validateRequestBody(body: unknown): {
 
 /**
  * POST /api/detect - Server-side AI detector endpoint
- *
- * IMPORTANT: AI detection tools are experimental and inconsistent.
- * Results are informational only. NEVER return pass/fail labels.
- * NEVER promise or claim accuracy.
  *
  * Request body:
  * { text: string }
@@ -97,16 +110,20 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 
 	const { text } = validation;
 
-	// 4. Call detector service
+	// 4. Get effective identifier (handles guest fallback for unverified users)
+	// OPTION A: Unverified users are treated as guests
+	const identifier = getEffectiveIdentifier(locals);
+
+	// 5. Call detector service
 	// The service handles: input validation, usage limit checks, vendor API call, usage logging, history for paid users
 	const result = await detectAI({
 		text,
-		userId: locals.user?.id,
-		fingerprint: locals.fingerprint || undefined,
+		userId: identifier.userId,
+		fingerprint: identifier.fingerprint,
 		ip: locals.ip
 	});
 
-	// 5. Return response
+	// 6. Return response
 	if (isDetectError(result)) {
 		return new Response(
 			JSON.stringify({ error: result.message }),

@@ -1,8 +1,20 @@
+/**
+ * POST /api/stripe/portal - Create a Stripe Customer Portal session
+ * 
+ * Protected Route - Requires:
+ * - Authentication (logged in)
+ * - Email verification
+ * 
+ * Supabase Auth is the ONLY source of truth for authentication.
+ * Email verification is mandatory for billing operations.
+ */
+
 import type { RequestHandler } from './$types';
 import { findAndLinkStripeCustomer } from '$lib/server/billing';
 import { json } from '@sveltejs/kit';
 import { prisma } from '$lib/db/prisma';
 import Stripe from 'stripe';
+import { requireEmailVerified } from '$lib/server/auth-guard';
 
 const STRIPE_SECRET_KEY = process.env.STRIPE_SECRET_KEY;
 const PUBLIC_SITE_URL = process.env.PUBLIC_SITE_URL || 'http://localhost:5173';
@@ -17,11 +29,11 @@ function getStripe(): Stripe | null {
 	return stripe;
 }
 
-// POST /api/stripe/portal - Create a Stripe Customer Portal session
 export const POST: RequestHandler = async ({ locals }) => {
-	// Require authentication
-	if (!locals.user) {
-		return json({ error: true, message: 'Unauthorized' }, { status: 401 });
+	// Require authentication AND email verification
+	const authError = requireEmailVerified(locals);
+	if (authError) {
+		return authError;
 	}
 
 	const stripeClient = getStripe();
@@ -31,7 +43,7 @@ export const POST: RequestHandler = async ({ locals }) => {
 
 	// Fetch user's stripeCustomerId from DB
 	const user = await prisma.user.findUnique({
-		where: { id: locals.user.id },
+		where: { id: locals.user!.id },
 		select: { stripeCustomerId: true, email: true }
 	});
 
@@ -43,7 +55,7 @@ export const POST: RequestHandler = async ({ locals }) => {
 
 	// If no stripeCustomerId, try to find existing customer by email
 	if (!stripeCustomerId) {
-		const linkResult = await findAndLinkStripeCustomer(locals.user.id);
+		const linkResult = await findAndLinkStripeCustomer(locals.user!.id);
 
 		if (!linkResult.found) {
 			return json(

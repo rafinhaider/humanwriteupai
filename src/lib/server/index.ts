@@ -1,7 +1,16 @@
-// Server services exports
-// These modules are server-side only - never import in client code
+/**
+ * Server Services Exports
+ * 
+ * These modules are server-side only - never import in client code.
+ * 
+ * Authentication is handled by Supabase Auth (see $lib/supabase).
+ * The auth-guard module provides helper functions for route protection.
+ */
 
-export * from './auth';
+// Auth protection helpers (replaces old custom auth)
+export * from './auth-guard';
+
+// Application services
 export * from './usage';
 export * from './rateLimit';
 export * from './rewriter.service';

@@ -1,9 +1,21 @@
+/**
+ * Server Hooks - Runs on every request
+ * 
+ * Handles:
+ * - Supabase session validation (Supabase Auth is the ONLY source of truth)
+ * - Email verification status check
+ * - Fingerprinting for guest tracking
+ * - IP extraction for rate limiting
+ * 
+ * IMPORTANT:
+ * - Email verification is mandatory for full access
+ * - Google OAuth users are treated as verified by default
+ * - Unverified users operate in Guest mode for AI tools
+ */
+
 import type { Handle } from '@sveltejs/kit';
 import { createHash } from 'node:crypto';
-import { validateSession } from '$lib/server/auth';
-
-// Server hooks - runs on every request
-// Handles: authentication, fingerprinting, IP extraction
+import { createServerSupabaseClient, isEmailVerified } from '$lib/supabase/server';
 
 /**
  * Generate a stable fingerprint from IP + User-Agent
@@ -55,10 +67,11 @@ function getClientIP(event: Parameters<Handle>[0]['event']): string {
 }
 
 export const handle: Handle = async ({ event, resolve }) => {
-	// Initialize locals
+	// Initialize locals with defaults
 	event.locals.user = null;
 	event.locals.fingerprint = null;
 	event.locals.ip = 'unknown-ip';
+	event.locals.supabase = createServerSupabaseClient(event.cookies);
 
 	// 1. Extract client IP (x-forwarded-for first, then getClientAddress())
 	const ip = getClientIP(event);
@@ -68,14 +81,23 @@ export const handle: Handle = async ({ event, resolve }) => {
 	const userAgent = event.request.headers.get('user-agent') || 'unknown';
 	event.locals.fingerprint = generateFingerprint(ip, userAgent);
 
-	// 3. Authentication - validate session and populate user
-	const user = await validateSession(event.cookies);
-	if (user) {
+	// 3. Supabase Authentication - validate session and populate user
+	// Supabase Auth is the ONLY source of truth for authentication
+	const {
+		data: { session }
+	} = await event.locals.supabase.auth.getSession();
+
+	if (session?.user) {
+		const supabaseUser = session.user;
+		
+		// Determine if email is verified
+		// Google OAuth users are always considered verified
+		const emailVerified = isEmailVerified(supabaseUser);
+
 		event.locals.user = {
-			id: user.id,
-			email: user.email,
-			role: user.role,
-			planId: user.planId
+			id: supabaseUser.id,
+			email: supabaseUser.email || '',
+			isEmailVerified: emailVerified
 		};
 	}
 

@@ -1,4 +1,18 @@
 // Prisma Schema for AI Writing Platform
+// 
+// IMPORTANT: Authentication is handled by Supabase Auth.
+// Supabase Auth is the ONLY source of truth for:
+// - User authentication
+// - Password management
+// - Email verification
+// - OAuth providers (Google)
+// - Session management
+//
+// This schema stores application data ONLY:
+// - User preferences and plan information
+// - Usage tracking
+// - Billing/subscriptions
+// - Detection history
 
 generator client {
   provider = "prisma-client-js"
@@ -30,21 +44,22 @@ enum SubscriptionStatus {
 
 // Models
 
+/// User model - stores app-specific data only.
+/// The `id` field must match the Supabase Auth user ID.
+/// Authentication state (passwords, sessions, verification) is managed by Supabase.
 model User {
-  id               String    @id @default(cuid())
+  id               String    @id // Supabase user ID (UUID)
   email            String    @unique
-  passwordHash     String?
-  googleId         String?   @unique
   role             Role      @default(USER)
   planId           String?
   stripeCustomerId String?   @unique
   createdAt        DateTime  @default(now())
 
+  // Relations
   plan             Plan?              @relation(fields: [planId], references: [id])
   usages           Usage[]
   detectionHistory DetectionHistory[]
   subscription     Subscription?
-  sessions         Session[]
 }
 
 model Plan {
@@ -110,15 +125,6 @@ model StripeEvent {
   @@index([type])
 }
 
-// Session management for HTTP-only cookie auth
-model Session {
-  id        String   @id @default(cuid())
-  userId    String
-  expiresAt DateTime
-  createdAt DateTime @default(now())
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([userId])
-  @@index([expiresAt])
-}
+// NOTE: Session model has been removed.
+// Session management is now handled entirely by Supabase Auth.
+// The old Session model stored custom session tokens - this is no longer needed.
