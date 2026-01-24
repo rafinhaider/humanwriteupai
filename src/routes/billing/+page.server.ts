@@ -1,7 +1,7 @@
 /**
  * Billing Page - Protected Route
  * 
- * Access Control (OPTION A):
+ * Access Control:
  * - Not logged in → redirect to /auth/login
  * - Logged in but NOT verified → redirect to /check-email
  * - Verified users → allowed
@@ -10,22 +10,16 @@
  * Email verification is mandatory for billing access.
  */
 
-import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
+import { requireVerifiedAuth } from '$lib/server/auth';
 import { getSubscription, getAvailablePrices } from '$lib/server/billing';
 import { prisma } from '$lib/db/prisma';
 
-export const load: PageServerLoad = async ({ locals, url }) => {
-	// Require authentication for billing page
-	if (!locals.user) {
-		const redirectTo = encodeURIComponent(url.pathname);
-		throw redirect(302, `/auth/login?redirect=${redirectTo}`);
-	}
+export const load: PageServerLoad = async (event) => {
+	// Require authenticated AND verified user
+	requireVerifiedAuth(event);
 
-	// Require email verification (OPTION A)
-	if (!locals.user.isEmailVerified) {
-		throw redirect(302, '/check-email');
-	}
+	const { locals } = event;
 
 	// Get subscription info
 	const subscription = await getSubscription(locals.user.id);

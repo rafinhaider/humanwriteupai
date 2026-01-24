@@ -69,7 +69,7 @@ function ensureCleanupTimer(): void {
 
 /**
  * Generate a rate limit key from locals
- * Uses userId for authenticated users, fingerprint for guests
+ * Uses userId for authenticated users, fingerprint for rate limiting fallback
  */
 export function getRateLimitKey(locals: App.Locals, endpoint: string): string {
 	const identifier = locals.user?.id || locals.fingerprint || locals.ip;

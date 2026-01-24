@@ -4,18 +4,85 @@
  * Handles:
  * - Supabase session validation (Supabase Auth is the ONLY source of truth)
  * - Email verification status check
- * - Fingerprinting for guest tracking
  * - IP extraction for rate limiting
+ * - Prisma user sync (ensures authenticated users exist in database)
  * 
  * IMPORTANT:
- * - Email verification is mandatory for full access
+ * - Email verification is mandatory for AI tools and full access
  * - Google OAuth users are treated as verified by default
- * - Unverified users operate in Guest mode for AI tools
+ * - Guest access has been removed - authentication is required for AI tools
+ * 
+ * SECURITY NOTE:
+ * - We use getUser() instead of getSession() for user identity verification.
+ * - getSession() only reads cookies locally and can be spoofed by clients.
+ * - getUser() makes a server-side call to Supabase Auth to verify the JWT.
+ * - This is required for production security per Supabase recommendations.
  */
 
 import type { Handle } from '@sveltejs/kit';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { createHash } from 'node:crypto';
 import { createServerSupabaseClient, isEmailVerified } from '$lib/supabase/server';
+import { prisma } from '$lib/db';
+import { dev } from '$app/environment';
+
+/**
+ * Get server-verified user from Supabase Auth.
+ * 
+ * IMPORTANT: This uses getUser() which verifies the JWT against Supabase Auth servers.
+ * Never use getSession().user for authorization - it only reads from cookies and can be spoofed.
+ * 
+ * @param supabase - Server-side Supabase client
+ * @returns Verified user object or null if not authenticated
+ */
+async function getVerifiedUser(supabase: SupabaseClient): Promise<{
+	id: string;
+	email: string;
+	isEmailVerified: boolean;
+} | null> {
+	// getUser() sends a request to Supabase Auth server to validate the JWT
+	// This is the ONLY secure way to verify user identity on the server
+	const { data: { user }, error } = await supabase.auth.getUser();
+
+	if (error || !user) {
+		return null;
+	}
+
+	return {
+		id: user.id,
+		email: user.email || '',
+		isEmailVerified: isEmailVerified(user)
+	};
+}
+
+/**
+ * Sync authenticated user to Prisma database.
+ * Creates user if they don't exist, updates email if changed.
+ * 
+ * This is a safety net - the primary sync happens in /auth/callback.
+ * Running on every request ensures users are never missing from the database.
+ * 
+ * @param userId - Supabase Auth user ID
+ * @param email - User's email address
+ */
+async function syncUserToDatabase(userId: string, email: string): Promise<void> {
+	try {
+		await prisma.user.upsert({
+			where: { id: userId },
+			update: { email: email.toLowerCase().trim() },
+			create: {
+				id: userId,
+				email: email.toLowerCase().trim()
+				// planId is optional, defaults to null (free tier)
+			}
+		});
+	} catch (error) {
+		// Log but don't crash the request - user sync is not critical for page rendering
+		if (dev) {
+			console.error('[Hooks] Failed to sync user to database:', error);
+		}
+	}
+}
 
 /**
  * Generate a stable fingerprint from IP + User-Agent
@@ -71,34 +138,32 @@ export const handle: Handle = async ({ event, resolve }) => {
 	event.locals.user = null;
 	event.locals.fingerprint = null;
 	event.locals.ip = 'unknown-ip';
-	event.locals.supabase = createServerSupabaseClient(event.cookies);
+	
+	// Create Supabase client with full event for proper cookie handling
+	// This is critical for exchangeCodeForSession() to set cookies correctly
+	event.locals.supabase = createServerSupabaseClient(event);
 
 	// 1. Extract client IP (x-forwarded-for first, then getClientAddress())
 	const ip = getClientIP(event);
 	event.locals.ip = ip;
 
-	// 2. Generate fingerprint for all requests (guest tracking)
+	// 2. Generate fingerprint for rate limiting purposes
 	const userAgent = event.request.headers.get('user-agent') || 'unknown';
 	event.locals.fingerprint = generateFingerprint(ip, userAgent);
 
-	// 3. Supabase Authentication - validate session and populate user
-	// Supabase Auth is the ONLY source of truth for authentication
-	const {
-		data: { session }
-	} = await event.locals.supabase.auth.getSession();
+	// 3. Supabase Authentication - validate user identity
+	// Uses getUser() which verifies the JWT against Supabase Auth servers
+	// This is required for security - getSession() only reads cookies and can be spoofed
+	const verifiedUser = await getVerifiedUser(event.locals.supabase);
+	event.locals.user = verifiedUser;
 
-	if (session?.user) {
-		const supabaseUser = session.user;
-		
-		// Determine if email is verified
-		// Google OAuth users are always considered verified
-		const emailVerified = isEmailVerified(supabaseUser);
-
-		event.locals.user = {
-			id: supabaseUser.id,
-			email: supabaseUser.email || '',
-			isEmailVerified: emailVerified
-		};
+	// 4. Sync authenticated user to Prisma database
+	// This ensures the user exists in our database for usage tracking, etc.
+	// This is idempotent and safe to run on every request
+	if (verifiedUser && verifiedUser.email) {
+		// Don't await - let it run in background to not block page rendering
+		// The upsert is idempotent so it's safe even if it runs multiple times
+		syncUserToDatabase(verifiedUser.id, verifiedUser.email);
 	}
 
 	const response = await resolve(event);

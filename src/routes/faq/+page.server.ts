@@ -57,7 +57,7 @@ export const load: PageServerLoad = async () => {
 		{
 			id: 'word-limits',
 			question: 'What are the word limits for each plan?',
-			answer: 'Guest users (no account) get 300 words per day. Free accounts get 500 words per day. Pro subscribers get 50,000 words per month. Limits reset daily at midnight UTC for free tiers, or monthly for Pro plans.',
+			answer: 'Free accounts get 500 words per day. Pro subscribers get 50,000 words per month. Limits reset daily at midnight UTC for free accounts, or monthly for Pro plans.',
 			category: 'Usage & Limits'
 		},
 		{

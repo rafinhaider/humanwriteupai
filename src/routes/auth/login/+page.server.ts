@@ -20,11 +20,11 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	// If user is already logged in, redirect appropriately
 	if (locals.user) {
 		if (locals.user.isEmailVerified) {
-			const redirectTo = url.searchParams.get('redirect') || '/dashboard';
-			throw redirect(302, redirectTo);
+			const redirectTo = url.searchParams.get('redirect') || '/account';
+			throw redirect(303, redirectTo);
 		} else {
 			// Logged in but not verified - send to check-email
-			throw redirect(302, '/check-email');
+			throw redirect(303, '/check-email');
 		}
 	}
 
@@ -33,7 +33,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const errorDescription = url.searchParams.get('error_description');
 
 	return {
-		redirect: url.searchParams.get('redirect') || '/dashboard',
+		redirect: url.searchParams.get('redirect') || '/account',
 		oauthError: errorDescription || error || null
 	};
 };
@@ -84,26 +84,28 @@ export const actions: Actions = {
 			
 			if (isVerified) {
 				// Verified user - redirect to intended destination
-				const redirectTo = url.searchParams.get('redirect') || '/dashboard';
-				throw redirect(302, redirectTo);
+				const redirectTo = url.searchParams.get('redirect') || '/account';
+				throw redirect(303, redirectTo);
 			} else {
 				// OPTION A: Unverified users are redirected to check-email
-				throw redirect(302, '/check-email');
+				throw redirect(303, '/check-email');
 			}
 		}
 
 		// Fallback redirect
-		throw redirect(302, '/dashboard');
+		throw redirect(303, '/account');
 	},
 
 	google: async ({ locals, url }) => {
 		// Initiate Google OAuth flow
-		const redirectTo = url.searchParams.get('redirect') || '/dashboard';
+		// Use /account as default destination (matches callback route default)
+		const redirectTo = url.searchParams.get('redirect') || '/account';
 		
 		const { data, error } = await locals.supabase.auth.signInWithOAuth({
 			provider: 'google',
 			options: {
-				redirectTo: `${PUBLIC_SITE_URL}/auth/callback?redirect=${encodeURIComponent(redirectTo)}`
+				// Use 'next' param which the callback route expects
+				redirectTo: `${PUBLIC_SITE_URL}/auth/callback?next=${encodeURIComponent(redirectTo)}`
 			}
 		});
 

@@ -2,9 +2,9 @@
  * SvelteKit App Type Declarations
  * 
  * Supabase Auth is the ONLY source of truth for authentication.
- * Email verification is mandatory for full access.
+ * Email verification is mandatory for AI tools and full access.
  * Google OAuth users are verified by default.
- * Unverified users operate in Guest mode for AI tools.
+ * Guest access has been removed - authentication is required for AI tools.
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -18,8 +18,8 @@ declare global {
 			 * null if not logged in.
 			 * 
 			 * Note: isEmailVerified determines access level:
-			 * - true: Full access (dashboard, billing, history)
-			 * - false: Guest mode for AI tools, no billing access
+			 * - true: Full access (AI tools, dashboard, billing, history)
+			 * - false: No access to AI tools, no billing access
 			 */
 			user: {
 				/** Supabase user ID - used as FK in Prisma */
@@ -36,8 +36,8 @@ declare global {
 			} | null;
 			
 			/**
-			 * Fingerprint for guest tracking (SHA-256 hash of IP + User-Agent).
-			 * Used for rate limiting and usage tracking for non-authenticated users.
+			 * Fingerprint for rate limiting (SHA-256 hash of IP + User-Agent).
+			 * Used for rate limiting purposes.
 			 */
 			fingerprint: string | null;
 			

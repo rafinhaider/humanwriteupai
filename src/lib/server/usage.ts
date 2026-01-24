@@ -1,5 +1,5 @@
 // Usage tracking service - server-side only
-// Tracks word usage for guests and authenticated users
+// Tracks word usage for authenticated users only (guest access removed)
 
 import { prisma } from '$lib/db/prisma';
 import { SubscriptionStatus } from '@prisma/client';
@@ -8,14 +8,13 @@ import { SubscriptionStatus } from '@prisma/client';
 // Constants
 // ============================================================================
 
-const GUEST_DAILY_LIMIT = 300;
 const FREE_USER_DAILY_LIMIT = 500;
 
 // ============================================================================
 // Types
 // ============================================================================
 
-export type UserType = 'guest' | 'free' | 'paid';
+export type UserType = 'free' | 'paid';
 
 export interface UsageStats {
 	wordsUsed: number;
@@ -75,12 +74,9 @@ export function countWords(text: string): number {
 
 /**
  * Determine the user type based on their plan and subscription status
+ * Note: Guest access has been removed - userId is now required
  */
-export async function getUserType(userId: string | null): Promise<UserType> {
-	if (!userId) {
-		return 'guest';
-	}
-
+export async function getUserType(userId: string): Promise<UserType> {
 	const user = await prisma.user.findUnique({
 		where: { id: userId },
 		select: {
@@ -94,7 +90,7 @@ export async function getUserType(userId: string | null): Promise<UserType> {
 	});
 
 	if (!user) {
-		return 'guest';
+		return 'free';
 	}
 
 	// User has no plan = Free user
@@ -116,13 +112,10 @@ export async function getUserType(userId: string | null): Promise<UserType> {
 
 /**
  * Get the word limit for a user based on their type
+ * Note: Guest access has been removed - userId is now required
  */
-export async function getWordLimit(userId: string | null): Promise<{ limit: number; period: 'daily' | 'monthly' }> {
+export async function getWordLimit(userId: string): Promise<{ limit: number; period: 'daily' | 'monthly' }> {
 	const userType = await getUserType(userId);
-
-	if (userType === 'guest') {
-		return { limit: GUEST_DAILY_LIMIT, period: 'daily' };
-	}
 
 	if (userType === 'free') {
 		return { limit: FREE_USER_DAILY_LIMIT, period: 'daily' };
@@ -130,7 +123,7 @@ export async function getWordLimit(userId: string | null): Promise<{ limit: numb
 
 	// Paid user - get plan limit
 	const user = await prisma.user.findUnique({
-		where: { id: userId! },
+		where: { id: userId },
 		select: {
 			plan: {
 				select: {
@@ -149,80 +142,64 @@ export async function getWordLimit(userId: string | null): Promise<{ limit: numb
 }
 
 /**
- * Get current usage for a user or guest
+ * Get current usage for an authenticated user
+ * Note: Guest access has been removed - userId is now required
  */
 export async function getCurrentUsage(identifier: UsageIdentifier): Promise<number> {
-	const { userId, fingerprint } = identifier;
+	const { userId } = identifier;
 
-	if (userId) {
-		// Check if paid user with monthly billing
-		const user = await prisma.user.findUnique({
-			where: { id: userId },
-			select: {
-				planId: true,
-				subscription: {
-					select: {
-						status: true,
-						periodStart: true,
-						periodEnd: true
-					}
+	if (!userId) {
+		return 0;
+	}
+
+	// Check if paid user with monthly billing
+	const user = await prisma.user.findUnique({
+		where: { id: userId },
+		select: {
+			planId: true,
+			subscription: {
+				select: {
+					status: true,
+					periodStart: true,
+					periodEnd: true
 				}
+			}
+		}
+	});
+
+	const isPaid =
+		user?.planId &&
+		(user.subscription?.status === SubscriptionStatus.ACTIVE ||
+			user.subscription?.status === SubscriptionStatus.TRIALING);
+
+	if (isPaid && user.subscription?.periodStart && user.subscription?.periodEnd) {
+		// Paid user: sum usage within current billing period [periodStart, periodEnd)
+		// Normalize to UTC midnight to match Usage.date (@db.Date storage)
+		const periodStartDate = toUTCMidnight(user.subscription.periodStart);
+		const periodEndDate = toUTCMidnight(user.subscription.periodEnd);
+
+		const usage = await prisma.usage.aggregate({
+			where: {
+				userId,
+				date: {
+					gte: periodStartDate,
+					lt: periodEndDate
+				}
+			},
+			_sum: {
+				wordsUsed: true
 			}
 		});
 
-		const isPaid =
-			user?.planId &&
-			(user.subscription?.status === SubscriptionStatus.ACTIVE ||
-				user.subscription?.status === SubscriptionStatus.TRIALING);
-
-		if (isPaid && user.subscription?.periodStart && user.subscription?.periodEnd) {
-			// Paid user: sum usage within current billing period [periodStart, periodEnd)
-			// Normalize to UTC midnight to match Usage.date (@db.Date storage)
-			const periodStartDate = toUTCMidnight(user.subscription.periodStart);
-			const periodEndDate = toUTCMidnight(user.subscription.periodEnd);
-
-			const usage = await prisma.usage.aggregate({
-				where: {
-					userId,
-					date: {
-						gte: periodStartDate,
-						lt: periodEndDate
-					}
-				},
-				_sum: {
-					wordsUsed: true
-				}
-			});
-
-			return usage._sum.wordsUsed || 0;
-		} else {
-			// Free user: daily usage
-			const today = getTodayDate();
-
-			const usage = await prisma.usage.findUnique({
-				where: {
-					userId_date: {
-						userId,
-						date: today
-					}
-				},
-				select: {
-					wordsUsed: true
-				}
-			});
-
-			return usage?.wordsUsed || 0;
-		}
-	}
-
-	// Guest: daily usage by fingerprint
-	if (fingerprint) {
+		return usage._sum.wordsUsed || 0;
+	} else {
+		// Free user: daily usage
 		const today = getTodayDate();
 
 		const usage = await prisma.usage.findUnique({
 			where: {
-				fingerprint_date: {
-					fingerprint,
+				userId_date: {
+					userId,
 					date: today
 				}
 			},
@@ -233,51 +210,48 @@ export async function getCurrentUsage(identifier: UsageIdentifier): Promise<numb
 
 		return usage?.wordsUsed || 0;
 	}
-
-	return 0;
 }
 
 /**
- * Check if a user/guest can use the requested number of words
+ * Check if a user can use the requested number of words
  * MUST be called BEFORE making any AI API calls
+ * Note: Guest access has been removed - userId is now required
  */
 export async function checkUsageLimit(
 	identifier: UsageIdentifier,
 	requestedWords: number
 ): Promise<UsageCheckResult> {
-	const { userId, fingerprint } = identifier;
+	const { userId } = identifier;
 
-	// Validate identifier
-	if (!userId && !fingerprint) {
+	// Validate identifier - userId is required
+	if (!userId) {
 		return {
 			allowed: false,
 			currentUsage: 0,
 			limit: 0,
 			remaining: 0,
-			message: 'Unable to identify user. Please try again.'
+			message: 'Please sign in to use this feature.'
 		};
 	}
 
 	// Get current usage and limit
 	const [currentUsage, { limit, period }] = await Promise.all([
 		getCurrentUsage(identifier),
-		getWordLimit(userId || null)
+		getWordLimit(userId)
 	]);
 
 	const remaining = Math.max(0, limit - currentUsage);
 	const wouldExceed = currentUsage + requestedWords > limit;
 
 	if (wouldExceed) {
-		const userType = await getUserType(userId || null);
+		const userType = await getUserType(userId);
 		const periodText = period === 'daily' ? 'today' : 'this billing period';
 		
 		let message: string;
 		if (currentUsage >= limit) {
 			// Already at or over limit
 			message = `You've reached your ${period} limit of ${limit.toLocaleString()} words. `;
-			if (userType === 'guest') {
-				message += 'Sign up for a free account to get more words!';
-			} else if (userType === 'free') {
+			if (userType === 'free') {
 				message += 'Upgrade to a paid plan for higher limits.';
 			} else {
 				message += 'Your limit will reset at the start of your next billing period.';
@@ -309,72 +283,63 @@ export async function checkUsageLimit(
  * Record word usage after a successful API call
  * Call this AFTER the AI API call succeeds
  * Uses atomic upsert for concurrency safety
+ * Note: Guest access has been removed - userId is now required
  */
 export async function recordUsage(
 	identifier: UsageIdentifier,
 	wordsUsed: number
 ): Promise<void> {
-	const { userId, fingerprint } = identifier;
+	const { userId } = identifier;
 
-	if (!userId && !fingerprint) {
-		throw new Error('Cannot record usage without user ID or fingerprint');
+	if (!userId) {
+		throw new Error('Cannot record usage without user ID');
 	}
 
 	const today = getTodayDate();
 
-	if (userId) {
-		// Atomic upsert for authenticated user using unique constraint
-		await prisma.usage.upsert({
-			where: {
-				userId_date: {
-					userId,
-					date: today
-				}
-			},
-			update: {
-				wordsUsed: {
-					increment: wordsUsed
-				}
-			},
-			create: {
+	// Atomic upsert for authenticated user using unique constraint
+	await prisma.usage.upsert({
+		where: {
+			userId_date: {
 				userId,
-				date: today,
-				wordsUsed
+				date: today
 			}
-		});
-	} else if (fingerprint) {
-		// Atomic upsert for guest using unique constraint
-		await prisma.usage.upsert({
-			where: {
-				fingerprint_date: {
-					fingerprint,
-					date: today
-				}
-			},
-			update: {
-				wordsUsed: {
-					increment: wordsUsed
-				}
-			},
-			create: {
-				fingerprint,
-				date: today,
-				wordsUsed
+		},
+		update: {
+			wordsUsed: {
+				increment: wordsUsed
 			}
-		});
-	}
+		},
+		create: {
+			userId,
+			date: today,
+			wordsUsed
+		}
+	});
 }
 
 /**
  * Get complete usage statistics for display purposes
+ * Note: Guest access has been removed - userId is now required
  */
 export async function getUsageStats(identifier: UsageIdentifier): Promise<UsageStats> {
 	const { userId } = identifier;
 
+	if (!userId) {
+		// Return zeros if no userId (shouldn't happen with proper auth guards)
+		return {
+			wordsUsed: 0,
+			wordLimit: 0,
+			period: 'daily',
+			remaining: 0,
+			userType: 'free'
+		};
+	}
+
 	const [currentUsage, { limit, period }, userType] = await Promise.all([
 		getCurrentUsage(identifier),
-		getWordLimit(userId || null),
-		getUserType(userId || null)
+		getWordLimit(userId),
+		getUserType(userId)
 	]);
 
 	return {

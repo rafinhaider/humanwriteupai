@@ -96,17 +96,7 @@
 				</ul>
 			</div>
 			
-			<!-- Note about guest access -->
-			<div class="info-banner">
-				<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-					<circle cx="12" cy="12" r="10"></circle>
-					<line x1="12" y1="16" x2="12" y2="12"></line>
-					<line x1="12" y1="8" x2="12.01" y2="8"></line>
-				</svg>
-				<span>You can still use our AI tools with guest limits while unverified.</span>
-			</div>
-			
-			<!-- Actions -->
+				<!-- Actions -->
 			<div class="actions">
 				<!-- Resend Button -->
 				<form 
@@ -267,25 +257,6 @@
 		font-size: var(--font-size-sm);
 		color: var(--color-text-tertiary);
 		margin-bottom: var(--space-1);
-	}
-	
-	.info-banner {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		gap: var(--space-2);
-		padding: var(--space-3) var(--space-4);
-		background: rgba(0, 122, 255, 0.08);
-		border: 1px solid rgba(0, 122, 255, 0.15);
-		border-radius: var(--radius-lg);
-		color: var(--color-text-secondary);
-		font-size: var(--font-size-sm);
-		margin-bottom: var(--space-6);
-	}
-	
-	.info-banner svg {
-		color: var(--color-accent);
-		flex-shrink: 0;
 	}
 	
 	.actions {

@@ -14,6 +14,14 @@
  */
 
 import { prisma } from '$lib/db';
+import { dev } from '$app/environment';
+
+/** Log only in development mode */
+function devLog(...args: unknown[]) {
+	if (dev) {
+		console.log(...args);
+	}
+}
 
 /**
  * Ensure a user exists in the database.
@@ -38,7 +46,7 @@ export async function ensureUserInDatabase(userId: string, email: string) {
 					email: email.toLowerCase().trim()
 				}
 			});
-			console.log('[User Sync] Created new user in database:', userId);
+			devLog('[User Sync] Created new user in database:', userId);
 		} else {
 			// User exists, optionally update email if changed
 			if (user.email !== email.toLowerCase().trim()) {
@@ -46,7 +54,7 @@ export async function ensureUserInDatabase(userId: string, email: string) {
 					where: { id: userId },
 					data: { email: email.toLowerCase().trim() }
 				});
-				console.log('[User Sync] Updated user email:', userId);
+				devLog('[User Sync] Updated user email:', userId);
 			}
 		}
 
@@ -54,7 +62,7 @@ export async function ensureUserInDatabase(userId: string, email: string) {
 	} catch (error) {
 		// Handle unique constraint violation (race condition - user created by another request)
 		if (error instanceof Error && error.message.includes('Unique constraint')) {
-			console.log('[User Sync] User already exists (race condition handled):', userId);
+			devLog('[User Sync] User already exists (race condition handled):', userId);
 			return prisma.user.findUnique({ where: { id: userId } });
 		}
 		

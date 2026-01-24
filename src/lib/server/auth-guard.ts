@@ -4,8 +4,12 @@
  * Centralized helper functions for API route protection.
  * 
  * Supabase Auth is the ONLY source of truth for authentication.
- * Email verification is mandatory for billing and protected operations.
+ * Email verification is mandatory for AI tools, billing, and protected operations.
  * Google OAuth users are verified by default.
+ * 
+ * IMPORTANT: Guest access has been removed. All AI tool APIs require:
+ * 1. Authentication (logged in)
+ * 2. Email verification
  */
 
 import { json } from '@sveltejs/kit';
@@ -40,7 +44,7 @@ export function requireEmailVerified(locals: App.Locals): Response | null {
 	
 	if (!locals.user.isEmailVerified) {
 		return json(
-			{ error: true, message: 'Please verify your email to continue.' },
+			{ error: true, message: 'Please verify your email to use our AI tools.' },
 			{ status: 403 }
 		);
 	}
@@ -49,55 +53,12 @@ export function requireEmailVerified(locals: App.Locals): Response | null {
 }
 
 /**
- * Check if user should be treated as a guest for AI tools
- * 
- * Returns true (treat as guest) if:
- * - User is not logged in
- * - User is logged in but NOT verified (OPTION A behavior)
- * 
- * This ensures unverified users get guest limits and no history tracking.
+ * Combined check for authentication AND email verification
+ * Use this for AI tool endpoints that require both
  */
-export function shouldTreatAsGuest(locals: App.Locals): boolean {
-	// Not logged in = guest
-	if (!locals.user) {
-		return true;
-	}
+export function requireVerifiedUser(locals: App.Locals): Response | null {
+	const authError = requireAuth(locals);
+	if (authError) return authError;
 	
-	// Logged in but NOT verified = treat as guest (OPTION A)
-	if (!locals.user.isEmailVerified) {
-		return true;
-	}
-	
-	// Verified user = not a guest
-	return false;
-}
-
-/**
- * Get the effective user identifier for usage tracking
- * 
- * For guests and unverified users: uses fingerprint (guest limits)
- * For verified users: uses user ID (user limits)
- */
-export function getEffectiveIdentifier(locals: App.Locals): {
-	userId: string | undefined;
-	fingerprint: string | undefined;
-	isGuest: boolean;
-} {
-	const isGuest = shouldTreatAsGuest(locals);
-	
-	if (isGuest) {
-		// Guest or unverified: use fingerprint for tracking
-		return {
-			userId: undefined,
-			fingerprint: locals.fingerprint || undefined,
-			isGuest: true
-		};
-	}
-	
-	// Verified user: use user ID
-	return {
-		userId: locals.user!.id,
-		fingerprint: undefined,
-		isGuest: false
-	};
+	return requireEmailVerified(locals);
 }

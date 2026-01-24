@@ -18,23 +18,26 @@ import { createServerClient } from '@supabase/ssr';
 import { createClient } from '@supabase/supabase-js';
 import { PUBLIC_SUPABASE_URL, PUBLIC_SUPABASE_ANON_KEY } from '$env/static/public';
 import { SUPABASE_SERVICE_ROLE_KEY } from '$env/static/private';
-import type { Cookies } from '@sveltejs/kit';
+import type { RequestEvent } from '@sveltejs/kit';
 
 /**
  * Create a Supabase client for server-side usage with cookie-based session management.
  * This client respects RLS policies and uses the user's session.
  * 
- * @param cookies - SvelteKit Cookies object for session management
+ * IMPORTANT: Pass the full RequestEvent (not just cookies) to ensure proper cookie
+ * handling for exchangeCodeForSession() and other auth operations that need to set cookies.
+ * 
+ * @param event - SvelteKit RequestEvent for full cookie read/write access
  */
-export function createServerSupabaseClient(cookies: Cookies) {
+export function createServerSupabaseClient(event: RequestEvent) {
 	return createServerClient(PUBLIC_SUPABASE_URL, PUBLIC_SUPABASE_ANON_KEY, {
 		cookies: {
 			getAll() {
-				return cookies.getAll();
+				return event.cookies.getAll();
 			},
 			setAll(cookiesToSet) {
 				cookiesToSet.forEach(({ name, value, options }) => {
-					cookies.set(name, value, {
+					event.cookies.set(name, value, {
 						...options,
 						path: options?.path ?? '/'
 					});

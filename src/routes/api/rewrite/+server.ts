@@ -1,19 +1,18 @@
 /**
  * POST /api/rewrite - AI Text Rewriter
  * 
- * Access Control (OPTION A - Guest Fallback):
- * - Guest (not logged in) → use fingerprint for tracking, guest limits
- * - Logged in + NOT verified → TREAT AS GUEST (fingerprint, guest limits, no history)
- * - Logged in + verified → normal user flow (userId, user limits, history)
+ * Access Control:
+ * - Requires authentication (logged in)
+ * - Requires email verification
+ * - Uses userId for usage tracking and limits
  * 
  * Supabase Auth is the ONLY source of truth for authentication.
- * Unverified users operate in Guest mode for AI tools.
  */
 
 import type { RequestHandler } from './$types';
 import { rewriteText, isRewriteError, type RewriteMode, type ReadingLevel } from '$lib/server/rewriter.service';
 import { enforceRateLimit } from '$lib/server/rateLimit';
-import { getEffectiveIdentifier } from '$lib/server/auth-guard';
+import { requireVerifiedUser } from '$lib/server/auth-guard';
 
 // ============================================================================
 // Constants
@@ -125,13 +124,19 @@ function validateRequestBody(body: unknown): {
  * { error: string }
  */
 export const POST: RequestHandler = async ({ request, locals }) => {
-	// 1. Check burst rate limit (10 req/min)
+	// 1. Require authentication and email verification
+	const authError = requireVerifiedUser(locals);
+	if (authError) {
+		return authError;
+	}
+
+	// 2. Check burst rate limit (10 req/min)
 	const rateLimitResponse = enforceRateLimit(locals, 'rewrite');
 	if (rateLimitResponse) {
 		return rateLimitResponse;
 	}
 
-	// 2. Parse JSON body
+	// 3. Parse JSON body
 	let body: unknown;
 	try {
 		body = await request.json();
@@ -145,7 +150,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 		);
 	}
 
-	// 3. Validate request body
+	// 4. Validate request body
 	const validation = validateRequestBody(body);
 	if (!validation.valid) {
 		return new Response(
@@ -159,16 +164,12 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 
 	const { text, mode, preserveMeaning, targetReadingLevel } = validation;
 
-	// 4. Get effective identifier (handles guest fallback for unverified users)
-	// OPTION A: Unverified users are treated as guests
-	const identifier = getEffectiveIdentifier(locals);
-
-	// 5. Call rewriter service
+	// 5. Call rewriter service with verified user's ID
 	// The service handles: input validation, usage limit checks, vendor API call, usage logging
 	const result = await rewriteText({
 		text,
-		userId: identifier.userId,
-		fingerprint: identifier.fingerprint,
+		userId: locals.user!.id,
+		fingerprint: undefined,
 		ip: locals.ip,
 		options: {
 			mode,

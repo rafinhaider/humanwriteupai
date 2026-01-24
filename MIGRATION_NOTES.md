@@ -4,10 +4,10 @@
 
 This document tracks the migration from custom email+password authentication to Supabase Auth.
 
-**Architecture Decision (Option A):**
+**Architecture Decision:**
 - Users may log in immediately after registration
 - Users are RESTRICTED until their email is verified
-- Unverified users can still use AI tools as GUESTS
+- AI tools require authentication AND email verification (guest access removed)
 
 ## Checklist
 
@@ -53,11 +53,11 @@ This document tracks the migration from custom email+password authentication to 
 - [x] Block unverified users from billing mutations
 - [x] Return 403 with verification message
 
-### Phase 7: AI Tools Guest Fallback
-- [x] Update `/api/rewrite` - treat unverified as guest
-- [x] Update `/api/detect` - treat unverified as guest
+### Phase 7: AI Tools Authentication Required
+- [x] Update `/api/rewrite` - require authentication + verification
+- [x] Update `/api/detect` - require authentication + verification
 - [x] Centralize verification check logic in `auth-guard.ts`
-- [x] Ensure guest limits apply to unverified users
+- [x] Show login/verification prompts on AI tool pages
 
 ### Phase 8: Prisma Cleanup
 - [x] Deprecate `passwordHash` column (renamed to password_hash_deprecated)
@@ -75,7 +75,7 @@ This document tracks the migration from custom email+password authentication to 
 - [x] Add inline comments stating Supabase Auth authority
 - [x] Document email verification requirement
 - [x] Document Google users are verified by default
-- [x] Document unverified users operate in Guest mode
+- [x] Document AI tools require authentication + verification
 
 ## Key Rules (Non-Negotiable)
 
@@ -131,8 +131,8 @@ SUPABASE_SERVICE_ROLE_KEY=your-supabase-service-role-key
 
 ### Public Routes (SEO pages)
 - `/` - Home
-- `/ai-rewriter` - AI Text Rewriter (shows verification banner for unverified users)
-- `/ai-detector` - AI Detector (shows verification banner for unverified users)
+- `/ai-rewriter` - AI Text Rewriter (shows login/verification prompt if not authorized)
+- `/ai-detector` - AI Detector (shows login/verification prompt if not authorized)
 - `/pricing` - Pricing page
 - `/blog/*` - Blog pages
 - `/faq` - FAQ page
@@ -141,9 +141,9 @@ SUPABASE_SERVICE_ROLE_KEY=your-supabase-service-role-key
 
 | User State | AI Tools | Dashboard | Billing | History |
 |------------|----------|-----------|---------|---------|
-| Guest (not logged in) | ✅ Guest limits | ❌ → Login | ❌ → Login | ❌ |
-| Logged in, NOT verified | ✅ Guest limits | ❌ → Check Email | ❌ → Check Email | ❌ |
-| Logged in, verified | ✅ User limits | ✅ | ✅ | ✅ |
+| Guest (not logged in) | ❌ → Login | ❌ → Login | ❌ → Login | ❌ |
+| Logged in, NOT verified | ❌ → Verify Email | ❌ → Check Email | ❌ → Check Email | ❌ |
+| Logged in, verified | ✅ User limits (500/day free) | ✅ | ✅ | ✅ |
 | Google OAuth | ✅ User limits | ✅ | ✅ | ✅ |
 
 ## Files Changed/Created
@@ -172,13 +172,13 @@ SUPABASE_SERVICE_ROLE_KEY=your-supabase-service-role-key
 - `src/routes/billing/+page.server.ts` - Now requires email verification
 - `src/routes/api/stripe/checkout/+server.ts` - Now requires email verification
 - `src/routes/api/stripe/portal/+server.ts` - Now requires email verification
-- `src/routes/api/rewrite/+server.ts` - Treats unverified as guest
-- `src/routes/api/detect/+server.ts` - Treats unverified as guest
-- `src/routes/api/usage/+server.ts` - Handles guest fallback
-- `src/routes/ai-rewriter/+page.server.ts` - Passes verification status
-- `src/routes/ai-rewriter/+page.svelte` - Shows verification banner
-- `src/routes/ai-detector/+page.server.ts` - Passes verification status
-- `src/routes/ai-detector/+page.svelte` - Shows verification banner
+- `src/routes/api/rewrite/+server.ts` - Requires authentication + verification
+- `src/routes/api/detect/+server.ts` - Requires authentication + verification
+- `src/routes/api/usage/+server.ts` - Requires authentication + verification
+- `src/routes/ai-rewriter/+page.server.ts` - Passes access state
+- `src/routes/ai-rewriter/+page.svelte` - Shows login/verification prompt if not authorized
+- `src/routes/ai-detector/+page.server.ts` - Passes access state
+- `src/routes/ai-detector/+page.svelte` - Shows login/verification prompt if not authorized
 - `src/routes/login/+page.server.ts` - Now redirects to /auth/login
 - `src/routes/logout/+page.server.ts` - Now uses Supabase signOut
 - `src/lib/server/index.ts` - Exports auth-guard instead of old auth
@@ -211,7 +211,7 @@ SUPABASE_SERVICE_ROLE_KEY=your-supabase-service-role-key
    - Google OAuth (if enabled)
    - Logout
    - Protected route access
-   - Guest fallback for AI tools
+   - AI tools require login + verification
 
 4. **Monitor:**
    - Check Supabase Dashboard for auth events

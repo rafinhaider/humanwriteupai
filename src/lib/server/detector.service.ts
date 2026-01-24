@@ -202,14 +202,11 @@ export async function detectAI(request: DetectRequest): Promise<DetectResult | D
 	const { text: validatedText, wordCount } = validation;
 
 	// Step 2: Build usage identifier
-	// PRD rule: Guest = IP + fingerprint, User = userId
-	// Reject if: no userId AND (no fingerprint OR no ip)
-	const identifier: UsageIdentifier = userId
-		? { userId }
-		: { fingerprint, ip };
+	// Requires userId - guest access has been removed
+	const identifier: UsageIdentifier = { userId };
 
-	// Validate identifier - for guests, both fingerprint AND ip are required
-	if (!userId && (!fingerprint || !ip)) {
+	// Validate identifier - userId is required
+	if (!userId) {
 		return {
 			error: true,
 			message: 'Unable to identify user. Please try again.',

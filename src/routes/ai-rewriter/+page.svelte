@@ -1,11 +1,15 @@
 <script lang="ts">
 	import type { PageData } from './$types';
 	import { TextArea, UsageMeter, LoadingState, ErrorState } from '$lib/components';
+	import { onMount } from 'svelte';
 	
 	export let data: PageData;
 	
 	// SEO data from server
 	const seo = data.seo;
+	
+	// Access control from server
+	const { isLoggedIn, isVerified, canUseTool } = data;
 	
 	// State
 	let inputText = '';
@@ -16,9 +20,9 @@
 	let hasResult = false;
 	let copySuccess = false;
 	
-	// Usage state (placeholder until API is implemented)
-	let usageLoading = true;
-	let usage = { used: 0, limit: 300, period: 'daily' as const };
+	// Usage state (only loaded if user can use tool)
+	let usageLoading = canUseTool;
+	let usage = { used: 0, limit: 500, period: 'daily' as const };
 	
 	// Settings
 	const MIN_WORDS = 3;
@@ -27,11 +31,15 @@
 	// Reactive validations
 	$: isValidInput = wordCount >= MIN_WORDS && wordCount <= MAX_WORDS;
 	$: isOverLimit = wordCount > MAX_WORDS;
-	$: canSubmit = isValidInput && !isLoading && inputText.trim().length > 0;
+	$: canSubmit = isValidInput && !isLoading && inputText.trim().length > 0 && canUseTool;
 	
-	// Simulate fetching usage on mount (safe placeholder)
-	import { onMount } from 'svelte';
+	// Fetch usage on mount (only if user can use tool)
 	onMount(async () => {
+		if (!canUseTool) {
+			usageLoading = false;
+			return;
+		}
+		
 		try {
 			const res = await fetch('/api/usage');
 			if (res.ok) {
@@ -149,22 +157,6 @@
 </svelte:head>
 
 <div class="rewriter-page">
-	<!-- Email Verification Banner (shown to logged-in unverified users) -->
-	{#if data.showVerificationBanner}
-		<div class="verification-banner">
-			<div class="container">
-				<div class="verification-content">
-					<svg class="verification-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-						<rect x="2" y="4" width="20" height="16" rx="2"></rect>
-						<path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path>
-					</svg>
-					<span class="verification-text">Verify your email to unlock full access, history, and billing.</span>
-					<a href="/check-email" class="verification-link">Verify now</a>
-				</div>
-			</div>
-		</div>
-	{/if}
-	
 	<!-- Page Header -->
 	<section class="page-header">
 		<div class="container">
@@ -173,23 +165,65 @@
 		</div>
 	</section>
 	
-	<!-- Usage Meter -->
-	<section class="usage-section">
-		<div class="container">
-			<UsageMeter 
-				used={usage.used} 
-				limit={usage.limit} 
-				period={usage.period}
-				loading={usageLoading}
-				compact
-			/>
-		</div>
-	</section>
-	
-	<!-- Main Workspace -->
-	<section class="workspace-section">
-		<div class="container">
-			<div class="workspace glass-card-static">
+	<!-- Auth Gate: Show login/verification prompt if not authorized -->
+	{#if !canUseTool}
+		<section class="auth-gate-section">
+			<div class="container">
+				<div class="auth-gate glass-card-static">
+					{#if !isLoggedIn}
+						<!-- Not logged in -->
+						<div class="auth-icon">
+							<svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+								<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path>
+								<polyline points="10 17 15 12 10 7"></polyline>
+								<line x1="15" y1="12" x2="3" y2="12"></line>
+							</svg>
+						</div>
+						<h2>Sign in to use the AI Rewriter</h2>
+						<p>Create a free account to transform your AI-generated text into natural, human-like content.</p>
+						<div class="auth-actions">
+							<a href="/auth/login?redirect=/ai-rewriter" class="btn btn-primary btn-lg">Sign In</a>
+							<a href="/auth/register?redirect=/ai-rewriter" class="btn btn-secondary btn-lg">Create Account</a>
+						</div>
+						<p class="auth-note">Free accounts get 500 words per day. No credit card required.</p>
+					{:else}
+						<!-- Logged in but not verified -->
+						<div class="auth-icon verification">
+							<svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+								<rect x="2" y="4" width="20" height="16" rx="2"></rect>
+								<path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path>
+							</svg>
+						</div>
+						<h2>Verify your email to continue</h2>
+						<p>Please check your inbox and click the verification link to use the AI rewriter.</p>
+						<div class="auth-actions">
+							<a href="/check-email" class="btn btn-primary btn-lg">Verify Email</a>
+						</div>
+						<p class="auth-note">Check your spam folder if you don't see the email.</p>
+					{/if}
+				</div>
+			</div>
+		</section>
+	{:else}
+		<!-- Authorized: Show tool -->
+		
+		<!-- Usage Meter -->
+		<section class="usage-section">
+			<div class="container">
+				<UsageMeter 
+					used={usage.used} 
+					limit={usage.limit} 
+					period={usage.period}
+					loading={usageLoading}
+					compact
+				/>
+			</div>
+		</section>
+		
+		<!-- Main Workspace -->
+		<section class="workspace-section">
+			<div class="container">
+				<div class="workspace glass-card-static">
 				<!-- Input/Output Grid -->
 				<div class="workspace-grid" class:has-result={hasResult}>
 					<!-- Input Panel -->
@@ -308,17 +342,18 @@
 					{/if}
 				</div>
 				
-				<!-- Privacy Note -->
-				<div class="privacy-note">
-					<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-						<rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-						<path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-					</svg>
-					<span>Processing happens server-side. Your text is not stored.</span>
+					<!-- Privacy Note -->
+					<div class="privacy-note">
+						<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+							<rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+							<path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+						</svg>
+						<span>Processing happens server-side. Your text is not stored.</span>
+					</div>
 				</div>
 			</div>
-		</div>
-	</section>
+		</section>
+	{/if}
 </div>
 
 <style>
@@ -327,55 +362,68 @@
 		padding-bottom: var(--space-16);
 	}
 	
-	/* Email Verification Banner */
-	.verification-banner {
-		background: linear-gradient(90deg, rgba(0, 122, 255, 0.08) 0%, rgba(52, 199, 89, 0.08) 100%);
-		border-bottom: 1px solid rgba(0, 122, 255, 0.15);
-		padding: var(--space-3) 0;
+	/* Auth Gate */
+	.auth-gate-section {
+		padding: var(--space-8) 0;
 	}
 	
-	.verification-content {
+	.auth-gate-section .container {
+		max-width: 500px;
+	}
+	
+	.auth-gate {
+		padding: var(--space-10);
+		text-align: center;
+	}
+	
+	.auth-icon {
 		display: flex;
-		align-items: center;
 		justify-content: center;
-		gap: var(--space-3);
-		flex-wrap: wrap;
-	}
-	
-	.verification-icon {
+		margin-bottom: var(--space-6);
 		color: var(--color-accent);
-		flex-shrink: 0;
 	}
 	
-	.verification-text {
-		font-size: var(--font-size-sm);
+	.auth-icon.verification {
+		color: var(--color-warning);
+	}
+	
+	.auth-gate h2 {
+		font-size: var(--font-size-xl);
+		font-weight: var(--font-weight-semibold);
+		margin-bottom: var(--space-3);
+	}
+	
+	.auth-gate > p {
+		font-size: var(--font-size-base);
 		color: var(--color-text-secondary);
+		margin-bottom: var(--space-6);
 	}
 	
-	.verification-link {
+	.auth-actions {
+		display: flex;
+		gap: var(--space-3);
+		justify-content: center;
+		flex-wrap: wrap;
+		margin-bottom: var(--space-4);
+	}
+	
+	.auth-note {
 		font-size: var(--font-size-sm);
-		font-weight: var(--font-weight-medium);
-		color: var(--color-accent);
-		text-decoration: none;
-		padding: var(--space-1) var(--space-3);
-		background: rgba(0, 122, 255, 0.1);
-		border-radius: var(--radius-full);
-		transition: background var(--transition-fast);
-	}
-	
-	.verification-link:hover {
-		background: rgba(0, 122, 255, 0.15);
+		color: var(--color-text-tertiary);
+		margin: 0;
 	}
 	
 	@media (max-width: 480px) {
-		.verification-content {
-			flex-direction: column;
-			text-align: center;
-			gap: var(--space-2);
+		.auth-gate {
+			padding: var(--space-6);
 		}
 		
-		.verification-text {
-			font-size: var(--font-size-xs);
+		.auth-actions {
+			flex-direction: column;
+		}
+		
+		.auth-actions .btn {
+			width: 100%;
 		}
 	}
 	

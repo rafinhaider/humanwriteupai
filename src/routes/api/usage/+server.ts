@@ -1,25 +1,27 @@
 /**
  * GET /api/usage - Get current usage stats
  * 
- * Returns usage stats for the current user or guest.
- * Unverified users are treated as guests (OPTION A behavior).
+ * Returns usage stats for the authenticated and verified user.
+ * Returns 401 if not authenticated, 403 if not verified.
  * 
  * Supabase Auth is the ONLY source of truth for authentication.
  */
 
 import type { RequestHandler } from './$types';
 import { getUsageStats } from '$lib/server/usage';
-import { getEffectiveIdentifier } from '$lib/server/auth-guard';
+import { requireVerifiedUser } from '$lib/server/auth-guard';
 import { json } from '@sveltejs/kit';
 
 export const GET: RequestHandler = async ({ locals }) => {
-	// Get effective identifier (handles guest fallback for unverified users)
-	const identifier = getEffectiveIdentifier(locals);
+	// Require authentication and email verification
+	const authError = requireVerifiedUser(locals);
+	if (authError) {
+		return authError;
+	}
 	
-	// Get usage stats
+	// Get usage stats for the verified user
 	const stats = await getUsageStats({
-		userId: identifier.userId,
-		fingerprint: identifier.fingerprint
+		userId: locals.user!.id
 	});
 
 	return json({
@@ -27,6 +29,6 @@ export const GET: RequestHandler = async ({ locals }) => {
 		limit: stats.wordLimit,
 		period: stats.period,
 		remaining: stats.remaining,
-		userType: identifier.isGuest ? 'guest' : stats.userType
+		userType: stats.userType
 	});
 };

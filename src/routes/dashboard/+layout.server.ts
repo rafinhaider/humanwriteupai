@@ -1,7 +1,7 @@
 /**
  * Dashboard Layout - Protected Route
  * 
- * Access Control (OPTION A):
+ * Access Control:
  * - Not logged in → redirect to /auth/login
  * - Logged in but NOT verified → redirect to /check-email
  * - Verified users → allowed
@@ -10,27 +10,20 @@
  * Email verification is mandatory for dashboard access.
  */
 
-import { redirect } from '@sveltejs/kit';
 import type { LayoutServerLoad } from './$types';
+import { requireVerifiedAuth } from '$lib/server/auth';
 
-export const load: LayoutServerLoad = async ({ locals, url }) => {
-	// Require authentication for dashboard
-	if (!locals.user) {
-		const redirectTo = encodeURIComponent(url.pathname);
-		throw redirect(302, `/auth/login?redirect=${redirectTo}`);
-	}
+export const load: LayoutServerLoad = async (event) => {
+	// Require authenticated AND verified user
+	// Throws redirect to /auth/login or /check-email if not satisfied
+	requireVerifiedAuth(event);
 
-	// Require email verification (OPTION A)
-	// Unverified users are redirected to check-email
-	if (!locals.user.isEmailVerified) {
-		throw redirect(302, '/check-email');
-	}
-
+	// event.locals.user is now guaranteed to be non-null and verified
 	return {
 		user: {
-			id: locals.user.id,
-			email: locals.user.email,
-			isEmailVerified: locals.user.isEmailVerified
+			id: event.locals.user.id,
+			email: event.locals.user.email,
+			isEmailVerified: event.locals.user.isEmailVerified
 		}
 	};
 };
