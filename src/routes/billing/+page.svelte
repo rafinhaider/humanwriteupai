@@ -48,7 +48,7 @@
 			period: 'forever',
 			wordLimit: 500,
 			limitPeriod: 'day',
-			features: ['500 words per day', 'AI text rewriting', 'AI detection'],
+			features: ['500 words per month', 'AI text rewriting', 'AI detection'],
 			current: !isPro
 		},
 		{

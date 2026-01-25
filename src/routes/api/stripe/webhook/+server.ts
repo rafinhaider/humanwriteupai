@@ -2,20 +2,11 @@ import type { RequestHandler } from './$types';
 import Stripe from 'stripe';
 import { prisma } from '$lib/db/prisma';
 import { SubscriptionStatus, PaymentProvider } from '@prisma/client';
-import { STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, STRIPE_PRICE_PRO_MONTHLY, STRIPE_PRICE_PRO_YEARLY } from '$env/static/private';
+import { STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET } from '$env/static/private';
 
 // ============================================================================
 // Configuration
 // ============================================================================
-
-// Price ID to plan mapping - add your price IDs here
-const PAID_PRICE_IDS = new Set([
-	STRIPE_PRICE_PRO_MONTHLY,
-	STRIPE_PRICE_PRO_YEARLY
-].filter(Boolean));
-
-// Fallback: treat any price ID as "pro" if no specific IDs are configured
-const hasPriceConfig = PAID_PRICE_IDS.size > 0;
 
 if (!STRIPE_SECRET_KEY) {
 	console.error('[Stripe Webhook] STRIPE_SECRET_KEY is not configured');
@@ -67,40 +58,73 @@ function mapSubscriptionStatus(stripeStatus: string): SubscriptionStatus {
 			return SubscriptionStatus.TRIALING;
 		case 'past_due':
 			return SubscriptionStatus.PAST_DUE;
-		case 'canceled':
 		case 'unpaid':
+			return SubscriptionStatus.UNPAID;
+		case 'canceled':
+			return SubscriptionStatus.CANCELLED;
 		case 'incomplete':
 		case 'incomplete_expired':
-			return SubscriptionStatus.CANCELLED;
+			return SubscriptionStatus.INCOMPLETE;
 		default:
+			console.warn(`[Stripe Webhook] Unknown subscription status: ${stripeStatus}, defaulting to CANCELLED`);
 			return SubscriptionStatus.CANCELLED;
 	}
 }
 
 /**
- * Determine plan ID based on price ID
- * Returns the plan ID for "pro" tier if it's a paid price, null otherwise
+ * CRITICAL: Deterministically find the Plan by Stripe Price ID
+ * 
+ * This is the ONLY correct way to map a Stripe subscription to a plan.
+ * DO NOT use findFirst or any other method that picks "any" plan.
+ * 
+ * @param priceId - The Stripe Price ID from the subscription
+ * @returns The Plan if found, null otherwise (with error logging)
  */
-async function getPlanIdFromPriceId(priceId: string | null): Promise<string | null> {
-	if (!priceId) return null;
+async function getPlanByStripePriceId(priceId: string | null): Promise<{ id: string; name: string } | null> {
+	if (!priceId) {
+		console.error('[Stripe Webhook] getPlanByStripePriceId called with null priceId');
+		return null;
+	}
 
-	// Check if this is a recognized paid price
-	const isPaidPrice = hasPriceConfig ? PAID_PRICE_IDS.has(priceId) : true;
-
-	if (!isPaidPrice) return null;
-
-	// Find the pro plan (or create logic to match specific plans)
-	// For now, find any plan that is not free (price > 0)
-	const proPlan = await prisma.plan.findFirst({
-		where: {
-			price: { gt: 0 }
-		},
-		orderBy: {
-			price: 'asc'
-		}
+	// Find the plan with this exact Stripe Price ID
+	const plan = await prisma.plan.findUnique({
+		where: { stripePriceId: priceId },
+		select: { id: true, name: true }
 	});
 
-	return proPlan?.id || null;
+	if (!plan) {
+		// CRITICAL: Do NOT fall back to findFirst or pick any plan!
+		// Log the error so it can be investigated and fixed
+		console.error(
+			`[Stripe Webhook] PLAN_MAPPING_FAILED: No Plan found for Stripe Price ID "${priceId}". ` +
+			`User will NOT be assigned a plan. ` +
+			`Fix: Run "npm run db:seed" with the correct STRIPE_PRICE_* env vars, ` +
+			`or manually insert a Plan row with stripePriceId="${priceId}".`
+		);
+		return null;
+	}
+
+	return plan;
+}
+
+/**
+ * Get the free plan ID for downgrading users
+ * Free plan is identified by having no stripePriceId and price = 0
+ */
+async function getFreePlanId(): Promise<string | null> {
+	const freePlan = await prisma.plan.findFirst({
+		where: {
+			stripePriceId: null,
+			price: 0
+		},
+		select: { id: true }
+	});
+
+	if (!freePlan) {
+		console.warn('[Stripe Webhook] No free plan found in database. User will have planId=null on cancel.');
+	}
+
+	return freePlan?.id || null;
 }
 
 /**
@@ -138,6 +162,8 @@ async function findUserByStripeCustomer(customerId: string) {
 /**
  * Handle checkout.session.completed event
  * Attach stripeCustomerId to user and set up subscription
+ * 
+ * CRITICAL: Plan assignment is ONLY done if stripePriceId maps to an existing Plan
  */
 async function handleCheckoutSessionCompleted(session: Stripe.Checkout.Session): Promise<void> {
 	if (session.mode !== 'subscription') {
@@ -161,7 +187,7 @@ async function handleCheckoutSessionCompleted(session: Stripe.Checkout.Session):
 	}
 
 	if (!user) {
-		console.error('[Stripe Webhook] checkout.session.completed: no user found for customer');
+		console.error('[Stripe Webhook] checkout.session.completed: no user found for customer', customerId);
 		return;
 	}
 
@@ -177,15 +203,27 @@ async function handleCheckoutSessionCompleted(session: Stripe.Checkout.Session):
 	const subscription = await stripe.subscriptions.retrieve(subscriptionId);
 	const priceId = subscription.items.data[0]?.price.id || null;
 
-	// Get plan ID based on price
-	const planId = await getPlanIdFromPriceId(priceId);
+	// CRITICAL: Find the Plan by Stripe Price ID - DO NOT pick any random plan
+	const plan = await getPlanByStripePriceId(priceId);
+	
+	// Determine subscription status - if plan mapping failed, mark as INCOMPLETE
+	let subscriptionStatus = mapSubscriptionStatus(subscription.status);
+	if (!plan && priceId) {
+		// Plan mapping failed - subscription exists in Stripe but we can't map it
+		// Mark as INCOMPLETE so it can be fixed later
+		subscriptionStatus = SubscriptionStatus.INCOMPLETE;
+		console.error(
+			`[Stripe Webhook] checkout.session.completed: INCOMPLETE subscription for user ${user.id}. ` +
+			`Price ID "${priceId}" has no matching Plan. User will NOT be upgraded.`
+		);
+	}
 
 	// Upsert subscription record
 	await prisma.subscription.upsert({
 		where: { userId: user.id },
 		update: {
 			provider: PaymentProvider.STRIPE,
-			status: mapSubscriptionStatus(subscription.status),
+			status: subscriptionStatus,
 			stripeCustomerId: customerId,
 			stripeSubscriptionId: subscriptionId,
 			priceId,
@@ -196,7 +234,7 @@ async function handleCheckoutSessionCompleted(session: Stripe.Checkout.Session):
 		create: {
 			userId: user.id,
 			provider: PaymentProvider.STRIPE,
-			status: mapSubscriptionStatus(subscription.status),
+			status: subscriptionStatus,
 			stripeCustomerId: customerId,
 			stripeSubscriptionId: subscriptionId,
 			priceId,
@@ -206,18 +244,22 @@ async function handleCheckoutSessionCompleted(session: Stripe.Checkout.Session):
 		}
 	});
 
-	// Update user's plan if we have a matching plan
-	if (planId) {
+	// Update user's plan ONLY if we have a matching plan
+	// DO NOT assign any plan if mapping failed!
+	if (plan) {
 		await prisma.user.update({
 			where: { id: user.id },
-			data: { planId }
+			data: { planId: plan.id }
 		});
+		console.log(`[Stripe Webhook] User ${user.id} upgraded to plan "${plan.name}" (${plan.id})`);
 	}
 }
 
 /**
  * Handle customer.subscription.created/updated/deleted events
  * Upsert Subscription row and set User.plan based on priceId
+ * 
+ * CRITICAL: Plan assignment is deterministic based on stripePriceId mapping
  */
 async function handleSubscriptionChange(
 	subscription: Stripe.Subscription,
@@ -243,14 +285,28 @@ async function handleSubscriptionChange(
 	}
 
 	if (!user) {
-		console.error('[Stripe Webhook] subscription change: no user found for customer');
+		console.error('[Stripe Webhook] subscription change: no user found for customer', customerId);
 		return;
 	}
 
 	const priceId = subscription.items.data[0]?.price.id || null;
-	const status = isDeleted ? SubscriptionStatus.CANCELLED : mapSubscriptionStatus(subscription.status);
+	
+	// CRITICAL: Find Plan by Stripe Price ID - deterministic mapping
+	const plan = await getPlanByStripePriceId(priceId);
+	
+	// Determine the subscription status
+	let status = isDeleted ? SubscriptionStatus.CANCELLED : mapSubscriptionStatus(subscription.status);
+	
+	// If plan mapping failed on an active subscription, mark as INCOMPLETE
+	if (!plan && priceId && (status === SubscriptionStatus.ACTIVE || status === SubscriptionStatus.TRIALING)) {
+		status = SubscriptionStatus.INCOMPLETE;
+		console.error(
+			`[Stripe Webhook] subscription change: INCOMPLETE for user ${user.id}. ` +
+			`Price ID "${priceId}" has no matching Plan.`
+		);
+	}
 
-	// Upsert subscription
+	// Upsert subscription record
 	await prisma.subscription.upsert({
 		where: { userId: user.id },
 		update: {
@@ -278,19 +334,23 @@ async function handleSubscriptionChange(
 
 	// Update user's plan based on subscription status
 	if (status === SubscriptionStatus.ACTIVE || status === SubscriptionStatus.TRIALING) {
-		const planId = await getPlanIdFromPriceId(priceId);
-		if (planId) {
+		// Only upgrade if we have a valid plan mapping
+		if (plan) {
 			await prisma.user.update({
 				where: { id: user.id },
-				data: { planId }
+				data: { planId: plan.id }
 			});
+			console.log(`[Stripe Webhook] User ${user.id} plan set to "${plan.name}" (${plan.id})`);
 		}
-	} else if (isDeleted || status === SubscriptionStatus.CANCELLED) {
-		// Remove plan (set to free)
+		// If plan is null, DO NOT assign any plan - leave user on their current plan
+	} else if (isDeleted || status === SubscriptionStatus.CANCELLED || status === SubscriptionStatus.UNPAID) {
+		// Downgrade to free plan (or null if no free plan exists)
+		const freePlanId = await getFreePlanId();
 		await prisma.user.update({
 			where: { id: user.id },
-			data: { planId: null }
+			data: { planId: freePlanId }
 		});
+		console.log(`[Stripe Webhook] User ${user.id} downgraded to free plan (status: ${status})`);
 	}
 }
 
@@ -349,7 +409,7 @@ async function handleInvoicePaymentSucceeded(invoice: Stripe.Invoice): Promise<v
 
 /**
  * Handle invoice.payment_failed event
- * Set user/subscription to past_due/unpaid
+ * Set user/subscription to past_due/unpaid and potentially downgrade
  */
 async function handleInvoicePaymentFailed(invoice: Stripe.Invoice): Promise<void> {
 	// Only process subscription invoices
@@ -365,6 +425,7 @@ async function handleInvoicePaymentFailed(invoice: Stripe.Invoice): Promise<void
 	});
 
 	if (!subscription) {
+		console.warn(`[Stripe Webhook] invoice.payment_failed: no subscription found for ${subscriptionId}`);
 		return;
 	}
 
@@ -376,20 +437,26 @@ async function handleInvoicePaymentFailed(invoice: Stripe.Invoice): Promise<void
 	await prisma.subscription.update({
 		where: { id: subscription.id },
 		data: {
-			status
+			status,
+			cancelAtPeriodEnd: stripeSubscription.cancel_at_period_end
 		}
 	});
 
-	// If subscription is past_due or cancelled, potentially remove plan access
+	console.log(`[Stripe Webhook] invoice.payment_failed: subscription ${subscriptionId} status is now ${status}`);
+
+	// Handle plan access based on status
 	if (status === SubscriptionStatus.PAST_DUE) {
 		// Keep the plan but mark as past_due - user still has limited access
-		// The application logic should check subscription status
-	} else if (status === SubscriptionStatus.CANCELLED) {
-		// Remove plan access
+		// The application logic should check subscription status for grace period
+		console.log(`[Stripe Webhook] User ${subscription.userId} is PAST_DUE - plan access maintained during grace period`);
+	} else if (status === SubscriptionStatus.CANCELLED || status === SubscriptionStatus.UNPAID) {
+		// Remove plan access - downgrade to free
+		const freePlanId = await getFreePlanId();
 		await prisma.user.update({
 			where: { id: subscription.userId },
-			data: { planId: null }
+			data: { planId: freePlanId }
 		});
+		console.log(`[Stripe Webhook] User ${subscription.userId} downgraded to free plan due to ${status}`);
 	}
 }
 

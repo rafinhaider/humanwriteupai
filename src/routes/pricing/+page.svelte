@@ -247,7 +247,7 @@
 				
 				<div class="faq-item glass-card-static">
 					<h3>Do unused words roll over?</h3>
-					<p>Daily limits reset at midnight UTC. Monthly plans have a fixed allocation that resets each billing cycle.</p>
+					<p>Free account limits reset at the start of each calendar month. Paid plans reset at the start of each billing cycle.</p>
 				</div>
 			</div>
 			

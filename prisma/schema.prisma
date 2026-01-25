@@ -40,6 +40,8 @@ enum SubscriptionStatus {
   CANCELLED
   PAST_DUE
   TRIALING
+  UNPAID
+  INCOMPLETE // When plan mapping failed or setup incomplete
 }
 
 // Models
@@ -63,12 +65,19 @@ model User {
 }
 
 model Plan {
-  id               String @id @default(cuid())
+  id               String  @id @default(cuid())
   name             String
   monthlyWordLimit Int
-  price            Int
+  price            Int     // Price in cents (0 for free plan)
+  
+  // Stripe mapping fields - required for paid plans
+  // For the "free" plan, these can be null
+  stripePriceId    String? @unique // The Stripe Price ID (e.g., "price_xxxxx")
+  stripeProductId  String? @unique // Optional: Stripe Product ID for reference
 
   users User[]
+
+  @@index([stripePriceId])
 }
 
 model Usage {

@@ -24,7 +24,7 @@
 	
 	// Usage state (only loaded if user can use tool)
 	let usageLoading = canUseTool;
-	let usage = { used: 0, limit: 500, period: 'daily' as const };
+	let usage = { used: 0, limit: 500, period: 'monthly' as const };
 	
 	// Settings
 	const MIN_WORDS = 50;
@@ -53,7 +53,7 @@
 					usage = { 
 						used: data.used, 
 						limit: data.limit, 
-						period: data.period || 'daily' 
+						period: data.period || 'monthly' 
 					};
 				}
 			}
@@ -174,7 +174,7 @@
 							<a href="/auth/login?redirect=/ai-detector" class="btn btn-primary btn-lg">Sign In</a>
 							<a href="/auth/register?redirect=/ai-detector" class="btn btn-secondary btn-lg">Create Account</a>
 						</div>
-						<p class="auth-note">Free accounts get 500 words per day. No credit card required.</p>
+						<p class="auth-note">Free accounts get 500 words per month. No credit card required.</p>
 					{:else}
 						<!-- Logged in but not verified -->
 						<div class="auth-icon verification">

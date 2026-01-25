@@ -211,11 +211,15 @@ export async function createCheckoutSession(
 			cancel_url: cancelUrl || `${siteUrl}/pricing?canceled=true`,
 			subscription_data: {
 				metadata: {
-					userId
+					// Include both userId and priceId for auditing/debugging
+					userId,
+					stripePriceId: priceId
 				}
 			},
 			metadata: {
-				userId
+				// Session metadata - available in checkout.session.completed webhook
+				userId,
+				stripePriceId: priceId
 			},
 			// Allow promotion codes
 			allow_promotion_codes: true,
@@ -225,9 +229,10 @@ export async function createCheckoutSession(
 			// automatic_tax: { enabled: true },
 		});
 
+		console.log(`[Billing] Created checkout session for user ${userId}, priceId: ${priceId}`);
 		return { success: true, url: session.url || undefined };
 	} catch (error) {
-		console.error('[Billing] Failed to create checkout session');
+		console.error('[Billing] Failed to create checkout session:', error);
 		return { success: false, error: 'Failed to create checkout session' };
 	}
 }

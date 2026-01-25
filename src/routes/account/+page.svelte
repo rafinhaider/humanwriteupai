@@ -210,7 +210,7 @@
 					<!-- Usage Summary -->
 					<div class="usage-card">
 						<div class="usage-header">
-							<span class="usage-label">Usage ({usage.period === 'daily' ? 'Today' : 'This Period'})</span>
+							<span class="usage-label">Usage (This Month)</span>
 							<span class="usage-count">{formatUsage(usage.wordsUsed)} / {formatUsage(usage.wordLimit)} words</span>
 						</div>
 						<div class="usage-bar">

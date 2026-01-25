@@ -8,7 +8,7 @@ import { SubscriptionStatus } from '@prisma/client';
 // Constants
 // ============================================================================
 
-const FREE_USER_DAILY_LIMIT = 500;
+const FREE_USER_MONTHLY_LIMIT = 500;
 
 // ============================================================================
 // Types
@@ -19,7 +19,7 @@ export type UserType = 'free' | 'paid';
 export interface UsageStats {
 	wordsUsed: number;
 	wordLimit: number;
-	period: 'daily' | 'monthly';
+	period: 'monthly'; // All users now have monthly limits
 	remaining: number;
 	userType: UserType;
 }
@@ -43,7 +43,8 @@ export interface UsageIdentifier {
 // ============================================================================
 
 /**
- * Get today's date at midnight (UTC) for daily usage tracking
+ * Get today's date at midnight (UTC) for usage recording
+ * Usage is recorded daily but aggregated monthly
  */
 function getTodayDate(): Date {
 	const now = new Date();
@@ -113,12 +114,13 @@ export async function getUserType(userId: string): Promise<UserType> {
 /**
  * Get the word limit for a user based on their type
  * Note: Guest access has been removed - userId is now required
+ * All users now have monthly limits (free = 500/month, paid = plan limit/month)
  */
-export async function getWordLimit(userId: string): Promise<{ limit: number; period: 'daily' | 'monthly' }> {
+export async function getWordLimit(userId: string): Promise<{ limit: number; period: 'monthly' }> {
 	const userType = await getUserType(userId);
 
 	if (userType === 'free') {
-		return { limit: FREE_USER_DAILY_LIMIT, period: 'daily' };
+		return { limit: FREE_USER_MONTHLY_LIMIT, period: 'monthly' };
 	}
 
 	// Paid user - get plan limit
@@ -135,15 +137,32 @@ export async function getWordLimit(userId: string): Promise<{ limit: number; per
 
 	if (!user?.plan) {
 		// Fallback to free limit if plan not found (shouldn't happen)
-		return { limit: FREE_USER_DAILY_LIMIT, period: 'daily' };
+		return { limit: FREE_USER_MONTHLY_LIMIT, period: 'monthly' };
 	}
 
 	return { limit: user.plan.monthlyWordLimit, period: 'monthly' };
 }
 
 /**
+ * Get the start of the current calendar month (UTC)
+ */
+function getMonthStartDate(): Date {
+	const now = new Date();
+	return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+}
+
+/**
+ * Get the start of the next calendar month (UTC)
+ */
+function getNextMonthStartDate(): Date {
+	const now = new Date();
+	return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
+}
+
+/**
  * Get current usage for an authenticated user
  * Note: Guest access has been removed - userId is now required
+ * All users now have monthly usage tracking
  */
 export async function getCurrentUsage(identifier: UsageIdentifier): Promise<number> {
 	const { userId } = identifier;
@@ -152,7 +171,7 @@ export async function getCurrentUsage(identifier: UsageIdentifier): Promise<numb
 		return 0;
 	}
 
-	// Check if paid user with monthly billing
+	// Check if paid user with subscription billing period
 	const user = await prisma.user.findUnique({
 		where: { id: userId },
 		select: {
@@ -172,44 +191,35 @@ export async function getCurrentUsage(identifier: UsageIdentifier): Promise<numb
 		(user.subscription?.status === SubscriptionStatus.ACTIVE ||
 			user.subscription?.status === SubscriptionStatus.TRIALING);
 
+	let periodStartDate: Date;
+	let periodEndDate: Date;
+
 	if (isPaid && user.subscription?.periodStart && user.subscription?.periodEnd) {
-		// Paid user: sum usage within current billing period [periodStart, periodEnd)
+		// Paid user: use subscription billing period
 		// Normalize to UTC midnight to match Usage.date (@db.Date storage)
-		const periodStartDate = toUTCMidnight(user.subscription.periodStart);
-		const periodEndDate = toUTCMidnight(user.subscription.periodEnd);
-
-		const usage = await prisma.usage.aggregate({
-			where: {
-				userId,
-				date: {
-					gte: periodStartDate,
-					lt: periodEndDate
-				}
-			},
-			_sum: {
-				wordsUsed: true
-			}
-		});
-
-		return usage._sum.wordsUsed || 0;
+		periodStartDate = toUTCMidnight(user.subscription.periodStart);
+		periodEndDate = toUTCMidnight(user.subscription.periodEnd);
 	} else {
-		// Free user: daily usage
-		const today = getTodayDate();
-
-		const usage = await prisma.usage.findUnique({
-			where: {
-				userId_date: {
-					userId,
-					date: today
-				}
-			},
-			select: {
-				wordsUsed: true
-			}
-		});
-
-		return usage?.wordsUsed || 0;
+		// Free user: use calendar month
+		periodStartDate = getMonthStartDate();
+		periodEndDate = getNextMonthStartDate();
 	}
+
+	// Sum usage within the period [periodStart, periodEnd)
+	const usage = await prisma.usage.aggregate({
+		where: {
+			userId,
+			date: {
+				gte: periodStartDate,
+				lt: periodEndDate
+			}
+		},
+		_sum: {
+			wordsUsed: true
+		}
+	});
+
+	return usage._sum.wordsUsed || 0;
 }
 
 /**
@@ -245,21 +255,20 @@ export async function checkUsageLimit(
 
 	if (wouldExceed) {
 		const userType = await getUserType(userId);
-		const periodText = period === 'daily' ? 'today' : 'this billing period';
 		
 		let message: string;
 		if (currentUsage >= limit) {
 			// Already at or over limit
-			message = `You've reached your ${period} limit of ${limit.toLocaleString()} words. `;
+			message = `You've reached your monthly limit of ${limit.toLocaleString()} words. `;
 			if (userType === 'free') {
-				message += 'Upgrade to a paid plan for higher limits.';
+				message += 'Upgrade to a paid plan for higher limits, or wait until next month.';
 			} else {
 				message += 'Your limit will reset at the start of your next billing period.';
 			}
 		} else {
 			// Would exceed with this request
-			message = `This request would exceed your ${period} limit. `;
-			message += `You have ${remaining.toLocaleString()} words remaining ${periodText}.`;
+			message = `This request would exceed your monthly limit. `;
+			message += `You have ${remaining.toLocaleString()} words remaining this month.`;
 		}
 
 		return {
@@ -330,7 +339,7 @@ export async function getUsageStats(identifier: UsageIdentifier): Promise<UsageS
 		return {
 			wordsUsed: 0,
 			wordLimit: 0,
-			period: 'daily',
+			period: 'monthly',
 			remaining: 0,
 			userType: 'free'
 		};

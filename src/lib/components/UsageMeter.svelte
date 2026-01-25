@@ -1,8 +1,7 @@
 <script lang="ts">
-	// Usage meter component (daily/monthly)
+	// Usage meter component - all usage is monthly
 	export let used: number = 0;
 	export let limit: number = 0;
-	export let period: 'daily' | 'monthly' = 'daily';
 	export let loading: boolean = false;
 	export let compact: boolean = false;
 	
@@ -10,8 +9,6 @@
 	$: remaining = Math.max(limit - used, 0);
 	$: isNearLimit = percentage >= 80 && percentage < 100;
 	$: isAtLimit = used >= limit;
-	
-	$: periodLabel = period === 'daily' ? 'today' : 'this month';
 </script>
 
 <div class="usage-meter" class:compact class:loading>
@@ -23,7 +20,7 @@
 	{:else}
 		<div class="usage-header">
 			<div class="usage-label">
-				<span class="label-text">Words used {periodLabel}</span>
+				<span class="label-text">Words used this month</span>
 			</div>
 			<div class="usage-numbers">
 				<span class="used" class:warning={isNearLimit} class:error={isAtLimit}>{used.toLocaleString()}</span>

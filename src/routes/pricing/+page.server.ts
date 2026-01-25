@@ -4,7 +4,7 @@ import { getPricingPlans, isStripeConfigured } from '$lib/server/billing';
 export const load: PageServerLoad = async () => {
 	const seo = {
 		title: 'Pricing',
-		description: 'Choose the right plan for your AI text rewriting needs. Free tier with 500 words/day or upgrade for unlimited access.',
+		description: 'Choose the right plan for your AI text rewriting needs. Free tier with 500 words/month or upgrade for higher limits.',
 		canonical: 'https://humanwriteup.com/pricing'
 	};
 

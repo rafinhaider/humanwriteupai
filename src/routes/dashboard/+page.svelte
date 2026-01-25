@@ -8,11 +8,10 @@
 	// User data from server (used for personalization)
 	const user = data.user;
 	
-	// Usage state
+	// Usage state - all limits are now monthly
 	let usageLoading = true;
 	let usage = { 
-		daily: { used: 0, limit: 500 },
-		monthly: { used: 0, limit: 15000 }
+		monthly: { used: 0, limit: 500 }
 	};
 	
 	// History placeholder data
@@ -31,13 +30,13 @@
 	}> = [];
 	
 	onMount(async () => {
-		// Fetch usage if API exists
+		// Fetch monthly usage
 		try {
 			const res = await fetch('/api/usage');
 			if (res.ok) {
 				const data = await res.json();
 				if (data.used !== undefined && data.limit !== undefined) {
-					usage.daily = {
+					usage.monthly = {
 						used: data.used,
 						limit: data.limit
 					};
@@ -96,25 +95,7 @@
 			</div>
 			
 			<div class="usage-cards">
-				<div class="usage-card glass-card-static">
-					<div class="usage-card-header">
-						<div class="usage-icon daily">
-							<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-								<circle cx="12" cy="12" r="10"></circle>
-								<polyline points="12 6 12 12 16 14"></polyline>
-							</svg>
-						</div>
-						<span class="usage-card-label">Daily Usage</span>
-					</div>
-					<UsageMeter 
-						used={usage.daily.used} 
-						limit={usage.daily.limit} 
-						period="daily"
-						loading={usageLoading}
-					/>
-				</div>
-				
-				<div class="usage-card glass-card-static">
+				<div class="usage-card glass-card-static usage-card-wide">
 					<div class="usage-card-header">
 						<div class="usage-icon monthly">
 							<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -129,7 +110,6 @@
 					<UsageMeter 
 						used={usage.monthly.used} 
 						limit={usage.monthly.limit} 
-						period="monthly"
 						loading={usageLoading}
 					/>
 				</div>
@@ -149,8 +129,8 @@
 						</svg>
 					</div>
 					<div class="stat-content">
-						<span class="stat-value">{usage.daily.used.toLocaleString()}</span>
-						<span class="stat-label">Words Rewritten Today</span>
+						<span class="stat-value">{usage.monthly.used.toLocaleString()}</span>
+						<span class="stat-label">Words Used This Month</span>
 					</div>
 				</div>
 				
@@ -269,7 +249,7 @@
 				<div class="subscription-header">
 					<div class="subscription-info">
 						<h3>Free Plan</h3>
-						<p class="subscription-description">500 words per day with account</p>
+						<p class="subscription-description">500 words per month with account</p>
 					</div>
 					<div class="subscription-status">
 						<span class="status-badge active">Active</span>
@@ -281,7 +261,7 @@
 						<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
 							<polyline points="20 6 9 17 4 12"></polyline>
 						</svg>
-						<span>500 words per day</span>
+						<span>500 words per month</span>
 					</div>
 					<div class="feature">
 						<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -395,11 +375,6 @@
 		width: 36px;
 		height: 36px;
 		border-radius: var(--radius-lg);
-	}
-	
-	.usage-icon.daily {
-		background: linear-gradient(135deg, rgba(0, 113, 227, 0.15) 0%, rgba(0, 113, 227, 0.05) 100%);
-		color: var(--color-accent);
 	}
 	
 	.usage-icon.monthly {
