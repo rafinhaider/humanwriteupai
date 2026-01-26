@@ -8,10 +8,18 @@
 	// User data from server (used for personalization)
 	const user = data.user;
 	
+	// Billing data from server
+	const billing = data.billing;
+	const currentPlan = billing.currentPlan;
+	const planName = currentPlan?.name ?? 'Free';
+	const planLimit = currentPlan?.monthlyWordLimit ?? 500;
+	const planPrice = currentPlan?.price ?? 0;
+	const isPaidPlan = currentPlan?.isPaid ?? false;
+	
 	// Usage state - all limits are now monthly
 	let usageLoading = true;
 	let usage = { 
-		monthly: { used: 0, limit: 500 }
+		monthly: { used: 0, limit: planLimit }
 	};
 	
 	// History placeholder data
@@ -155,7 +163,7 @@
 						</svg>
 					</div>
 					<div class="stat-content">
-						<span class="stat-value">Free</span>
+						<span class="stat-value">{planName}</span>
 						<span class="stat-label">Current Plan</span>
 					</div>
 				</div>
@@ -248,8 +256,8 @@
 			<div class="subscription-card glass-card-static">
 				<div class="subscription-header">
 					<div class="subscription-info">
-						<h3>Free Plan</h3>
-						<p class="subscription-description">500 words per month with account</p>
+						<h3>{planName} Plan</h3>
+						<p class="subscription-description">{planLimit.toLocaleString()} words per month{isPaidPlan ? ` • $${planPrice}/mo` : ''}</p>
 					</div>
 					<div class="subscription-status">
 						<span class="status-badge active">Active</span>
@@ -261,7 +269,7 @@
 						<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
 							<polyline points="20 6 9 17 4 12"></polyline>
 						</svg>
-						<span>500 words per month</span>
+						<span>{planLimit.toLocaleString()} words per month</span>
 					</div>
 					<div class="feature">
 						<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -277,10 +285,16 @@
 					</div>
 				</div>
 				
+				{#if !isPaidPlan}
 				<div class="subscription-cta">
 					<a href="/pricing" class="btn btn-primary">Upgrade to Pro</a>
 					<p class="cta-note">Get 50,000 words per month for $19/mo</p>
 				</div>
+				{:else}
+				<div class="subscription-cta">
+					<a href="/billing" class="btn btn-secondary">Manage Subscription</a>
+				</div>
+				{/if}
 			</div>
 		</div>
 	</section>

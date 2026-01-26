@@ -1,6 +1,10 @@
 import type { PageServerLoad } from './$types';
+import { getBillingStatus } from '$lib/server/billing';
 
 export const load: PageServerLoad = async ({ locals }) => {
-	// Dashboard server load - user data and usage stats
-	return {};
+	const billingStatus = await getBillingStatus(locals.user!.id);
+	
+	return {
+		billing: billingStatus
+	};
 };
