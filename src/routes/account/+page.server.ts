@@ -12,7 +12,7 @@
 
 import type { PageServerLoad } from './$types';
 import { requireVerifiedAuth } from '$lib/server/auth';
-import { getSubscription } from '$lib/server/billing';
+import { getBillingStatus } from '$lib/server/billing';
 import { getUsageStats } from '$lib/server/usage';
 import { prisma } from '$lib/db/prisma';
 
@@ -22,43 +22,29 @@ export const load: PageServerLoad = async (event) => {
 
 	const { locals } = event;
 
-	// Fetch subscription and usage data in parallel
-	const [subscription, usageStats, userWithPlan] = await Promise.all([
-		getSubscription(locals.user.id),
+	// Fetch billing status, usage data, and user creation date in parallel
+	const [billingStatus, usageStats, userCreatedAt] = await Promise.all([
+		getBillingStatus(locals.user.id),
 		getUsageStats({ userId: locals.user.id }),
 		prisma.user.findUnique({
 			where: { id: locals.user.id },
-			select: {
-				stripeCustomerId: true,
-				createdAt: true,
-				plan: {
-					select: {
-						name: true,
-						monthlyWordLimit: true,
-						price: true
-					}
-				}
-			}
+			select: { createdAt: true }
 		})
 	]);
 
-	// Determine plan name for display
-	let planName = 'Free';
-	if (subscription?.plan === 'pro') {
-		planName = 'Pro';
-	} else if (userWithPlan?.plan?.name) {
-		planName = userWithPlan.plan.name;
-	}
+	// Determine plan name for display (from User.planId -> Plan.name)
+	const planName = billingStatus.currentPlan?.name || 'Free';
 
 	// Format subscription status for display
 	let subscriptionStatus: string | null = null;
 	let periodEndDate: string | null = null;
 	let cancelAtPeriodEnd = false;
 
-	if (subscription) {
-		subscriptionStatus = subscription.status.toLowerCase();
-		periodEndDate = subscription.periodEnd.toISOString();
-		cancelAtPeriodEnd = subscription.cancelAtPeriodEnd;
+	if (billingStatus.subscription) {
+		// Convert enum to lowercase string for display
+		subscriptionStatus = billingStatus.subscription.status.toLowerCase();
+		periodEndDate = billingStatus.subscription.periodEnd;
+		cancelAtPeriodEnd = billingStatus.subscription.cancelAtPeriodEnd;
 	}
 
 	return {
@@ -69,10 +55,14 @@ export const load: PageServerLoad = async (event) => {
 		},
 		billing: {
 			planName,
+			planLimits: billingStatus.currentPlan?.monthlyWordLimit || 500,
 			subscriptionStatus,
 			periodEndDate,
 			cancelAtPeriodEnd,
-			hasStripeCustomer: Boolean(userWithPlan?.stripeCustomerId)
+			hasStripeCustomer: billingStatus.portalAvailable,
+			isActive: billingStatus.isActive,
+			isTrialing: billingStatus.isTrialing,
+			isPastDue: billingStatus.isPastDue
 		},
 		usage: {
 			wordsUsed: usageStats.wordsUsed,
@@ -81,6 +71,6 @@ export const load: PageServerLoad = async (event) => {
 			remaining: usageStats.remaining,
 			userType: usageStats.userType
 		},
-		createdAt: userWithPlan?.createdAt?.toISOString() || new Date().toISOString()
+		createdAt: userCreatedAt?.createdAt?.toISOString() || new Date().toISOString()
 	};
 };

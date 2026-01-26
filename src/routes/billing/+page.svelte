@@ -6,69 +6,13 @@
 	
 	export let data: PageData;
 	
-	// Derive subscription info from server data
-	$: hasSubscription = !!data.subscription;
-	$: isPro = data.subscription?.plan === 'pro' && 
-		(data.subscription?.status === 'ACTIVE' || data.subscription?.status === 'TRIALING');
-	$: subscriptionStatus = data.subscription?.status || 'none';
-	$: cancelAtPeriodEnd = data.subscription?.cancelAtPeriodEnd || false;
-	
-	// Computed subscription display data
-	$: subscription = {
-		plan: isPro ? 'Pro' : 'Free' as 'Free' | 'Pro',
-		status: mapStatus(subscriptionStatus, cancelAtPeriodEnd),
-		wordLimit: isPro ? (data.userPlan?.monthlyWordLimit || 50000) : 500,
-		limitPeriod: isPro ? 'month' : 'day' as 'day' | 'month',
-		price: isPro ? (data.userPlan?.price || 19) : 0,
-		nextBillingDate: data.subscription?.periodEnd || null,
-		cancelledAt: cancelAtPeriodEnd ? data.subscription?.periodEnd : null
-	};
-	
-	function mapStatus(status: string, cancelAtPeriodEnd: boolean): 'active' | 'cancelled' | 'past_due' {
-		if (cancelAtPeriodEnd) return 'cancelled';
-		switch (status) {
-			case 'ACTIVE':
-			case 'TRIALING':
-				return 'active';
-			case 'PAST_DUE':
-				return 'past_due';
-			case 'CANCELLED':
-			default:
-				return 'cancelled';
-		}
-	}
-	
-	// Available plans
-	$: plans = [
-		{
-			id: 'free',
-			name: 'Free',
-			price: 0,
-			priceLabel: '$0',
-			period: 'forever',
-			wordLimit: 500,
-			limitPeriod: 'day',
-			features: ['500 words per month', 'AI text rewriting', 'AI detection'],
-			current: !isPro
-		},
-		{
-			id: 'pro',
-			name: 'Pro',
-			price: 19,
-			priceLabel: '$19',
-			period: '/month',
-			wordLimit: 50000,
-			limitPeriod: 'month',
-			features: ['50,000 words per month', 'AI text rewriting', 'AI detection', 'Priority support'],
-			current: isPro,
-			highlighted: true
-		}
-	];
-	
-	// Loading states
+	// Local state
 	let upgradeLoading = false;
 	let portalLoading = false;
 	let historyLoading = true;
+	let reconcileLoading = false;
+	let showSuccessMessage = data.isCheckoutSuccess;
+	let syncError: string | null = null;
 	let billingHistory: Array<{
 		id: string;
 		date: string;
@@ -77,13 +21,103 @@
 		status: 'paid' | 'pending' | 'failed';
 	}> = [];
 	
-	onMount(() => {
-		// TODO: Fetch billing history from Stripe API
-		// For now, just set loading to false
+	// Payment method (fetched from Stripe portal)
+	interface PaymentMethodInfo {
+		brand: string;
+		last4: string;
+		expMonth: number;
+		expYear: number;
+	}
+	let paymentMethod = null as PaymentMethodInfo | null;
+	
+	// Derive display values from server data
+	$: currentPlan = data.currentPlan;
+	$: subscription = data.subscription;
+	$: isActive = data.isActive;
+	$: isTrialing = data.isTrialing;
+	$: isPastDue = data.isPastDue;
+	$: isCanceled = data.isCanceled;
+	$: portalAvailable = data.portalAvailable;
+	
+	// Check if user has a paid plan
+	$: isPaidPlan = currentPlan?.isPaid ?? false;
+	
+	// Get display status
+	$: displayStatus = getDisplayStatus();
+	
+	function getDisplayStatus(): 'active' | 'trialing' | 'past_due' | 'cancelled' | 'free' {
+		if (isCanceled && subscription?.cancelAtPeriodEnd) return 'cancelled';
+		if (isPastDue) return 'past_due';
+		if (isTrialing) return 'trialing';
+		if (isActive) return 'active';
+		if (!isPaidPlan) return 'free';
+		return 'cancelled';
+	}
+	
+	// Build plans list from server data
+	$: plans = data.allPlans.map(plan => ({
+		id: plan.id,
+		name: plan.name,
+		price: plan.price,
+		priceLabel: plan.price === 0 ? 'Free' : `$${(plan.price / 100).toFixed(0)}`,
+		period: plan.price === 0 ? 'forever' : '/month',
+		wordLimit: plan.monthlyWordLimit,
+		limitPeriod: 'month' as const,
+		features: plan.isPaid 
+			? [`${plan.monthlyWordLimit.toLocaleString()} words per month`, 'AI text rewriting', 'AI detection', 'Priority support']
+			: [`${plan.monthlyWordLimit.toLocaleString()} words per month`, 'AI text rewriting', 'AI detection'],
+		current: currentPlan?.id === plan.id,
+		highlighted: plan.isPaid,
+		stripePriceId: plan.stripePriceId
+	}));
+	
+	onMount(async () => {
+		// If returning from checkout success, trigger reconcile to ensure DB is synced
+		if (data.isCheckoutSuccess) {
+			await handleReconcile();
+		}
+		
+		// Set billing history loading to false after a delay
 		setTimeout(() => {
 			historyLoading = false;
 		}, 500);
+		
+		// Auto-hide success message after 5 seconds
+		if (showSuccessMessage) {
+			setTimeout(() => {
+				showSuccessMessage = false;
+				// Clean up URL
+				const url = new URL(window.location.href);
+				url.searchParams.delete('success');
+				history.replaceState({}, '', url.toString());
+			}, 5000);
+		}
 	});
+	
+	async function handleReconcile() {
+		reconcileLoading = true;
+		syncError = null;
+		
+		try {
+			const response = await fetch('/api/stripe/reconcile', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' }
+			});
+			
+			const result = await response.json();
+			
+			if (!response.ok || result.error) {
+				syncError = result.message || 'Failed to sync subscription';
+			} else if (result.updated) {
+				// Reload the page to get fresh data
+				window.location.reload();
+			}
+		} catch (error) {
+			syncError = 'Network error while syncing. Please refresh the page.';
+		} finally {
+			reconcileLoading = false;
+		}
+	}
 	
 	function formatDate(dateStr: string): string {
 		return new Date(dateStr).toLocaleDateString('en-US', {
@@ -93,22 +127,29 @@
 		});
 	}
 	
-	function formatCurrency(amount: number): string {
+	function formatCurrency(amountInCents: number): string {
 		return new Intl.NumberFormat('en-US', {
 			style: 'currency',
 			currency: 'USD'
-		}).format(amount);
+		}).format(amountInCents / 100);
 	}
 	
-	async function handleUpgrade() {
+	async function handleUpgrade(priceId?: string | null) {
 		if (upgradeLoading) return;
 		upgradeLoading = true;
 		
 		try {
+			const body: { priceId?: string; interval?: string } = {};
+			if (priceId) {
+				body.priceId = priceId;
+			} else {
+				body.interval = 'monthly';
+			}
+			
 			const response = await fetch('/api/stripe/checkout', {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ interval: 'monthly' })
+				body: JSON.stringify(body)
 			});
 			
 			const result = await response.json();
@@ -140,7 +181,7 @@
 			if (result.url) {
 				window.location.href = result.url;
 			} else if (result.error) {
-				alert(result.error);
+				alert(result.message || result.error);
 			}
 		} catch (error) {
 			alert('Failed to open billing portal. Please try again.');
@@ -150,7 +191,6 @@
 	}
 	
 	function handleUpdatePaymentMethod() {
-		// Use the portal for payment method updates
 		handleManageSubscription();
 	}
 </script>
@@ -161,6 +201,41 @@
 </svelte:head>
 
 <div class="billing-page">
+	<!-- Success/Error Messages -->
+	{#if showSuccessMessage}
+		<div class="toast-container">
+			<div class="toast success">
+				<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+					<polyline points="20 6 9 17 4 12"></polyline>
+				</svg>
+				<span>Subscription activated successfully!</span>
+			</div>
+		</div>
+	{/if}
+	
+	{#if syncError}
+		<div class="toast-container">
+			<div class="toast error">
+				<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+					<circle cx="12" cy="12" r="10"></circle>
+					<line x1="15" y1="9" x2="9" y2="15"></line>
+					<line x1="9" y1="9" x2="15" y2="15"></line>
+				</svg>
+				<span>{syncError}</span>
+			</div>
+		</div>
+	{/if}
+	
+	<!-- Syncing Overlay -->
+	{#if reconcileLoading}
+		<div class="sync-overlay">
+			<div class="sync-content">
+				<div class="sync-spinner"></div>
+				<p>Syncing subscription...</p>
+			</div>
+		</div>
+	{/if}
+
 	<!-- Page Header -->
 	<section class="page-header">
 		<div class="container">
@@ -178,55 +253,72 @@
 					<div class="subscription-panel glass-card-static">
 						<div class="panel-header">
 							<h2>Current Subscription</h2>
-							{#if subscription.status === 'active'}
+							{#if displayStatus === 'active'}
 								<span class="status-badge active">Active</span>
-							{:else if subscription.status === 'cancelled'}
-								<span class="status-badge cancelled">Cancelled</span>
-							{:else if subscription.status === 'past_due'}
+							{:else if displayStatus === 'trialing'}
+								<span class="status-badge trialing">Trial</span>
+							{:else if displayStatus === 'past_due'}
 								<span class="status-badge past-due">Past Due</span>
+							{:else if displayStatus === 'cancelled'}
+								<span class="status-badge cancelled">Cancelling</span>
+							{:else}
+								<span class="status-badge free">Free</span>
 							{/if}
 						</div>
 						
 						<div class="current-plan">
 							<div class="plan-info">
-								<span class="plan-name">{subscription.plan} Plan</span>
+								<span class="plan-name">{currentPlan?.name || 'Free'} Plan</span>
 								<span class="plan-price">
-									{#if subscription.price === 0}
+									{#if !currentPlan || currentPlan.price === 0}
 										Free
 									{:else}
-										{formatCurrency(subscription.price)}/month
+										{formatCurrency(currentPlan.price)}/month
 									{/if}
 								</span>
 							</div>
 							
 							<div class="plan-limits">
 								<div class="limit-item">
-									<span class="limit-value">{subscription.wordLimit.toLocaleString()}</span>
-									<span class="limit-label">words per {subscription.limitPeriod}</span>
+									<span class="limit-value">{(currentPlan?.monthlyWordLimit || 500).toLocaleString()}</span>
+									<span class="limit-label">words per month</span>
 								</div>
 							</div>
 							
-							{#if subscription.nextBillingDate}
+							{#if subscription?.periodEnd && !isCanceled}
 								<div class="billing-info">
-									<span class="billing-label">Next billing date</span>
-									<span class="billing-value">{formatDate(subscription.nextBillingDate)}</span>
+									<span class="billing-label">
+										{#if isTrialing}Trial ends{:else}Next billing date{/if}
+									</span>
+									<span class="billing-value">{formatDate(subscription.periodEnd)}</span>
 								</div>
 							{/if}
 							
-							{#if subscription.cancelledAt}
+							{#if subscription?.cancelAtPeriodEnd && subscription?.periodEnd}
 								<div class="billing-info cancelled">
 									<span class="billing-label">Access until</span>
-									<span class="billing-value">{formatDate(subscription.cancelledAt)}</span>
+									<span class="billing-value">{formatDate(subscription.periodEnd)}</span>
+								</div>
+							{/if}
+							
+							{#if isPastDue}
+								<div class="billing-warning">
+									<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+										<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+										<line x1="12" y1="9" x2="12" y2="13"></line>
+										<line x1="12" y1="17" x2="12.01" y2="17"></line>
+									</svg>
+									<span>Payment failed. Please update your payment method.</span>
 								</div>
 							{/if}
 						</div>
 						
 						<div class="panel-actions">
-							{#if subscription.plan === 'Free'}
-								<button class="btn btn-primary" on:click={handleUpgrade} disabled={upgradeLoading}>
+							{#if !isPaidPlan}
+								<button class="btn btn-primary" on:click={() => handleUpgrade()} disabled={upgradeLoading}>
 									{upgradeLoading ? 'Loading...' : 'Upgrade to Pro'}
 								</button>
-							{:else}
+							{:else if portalAvailable}
 								<button class="btn btn-secondary" on:click={handleManageSubscription} disabled={portalLoading}>
 									{portalLoading ? 'Loading...' : 'Manage Subscription'}
 								</button>
@@ -242,12 +334,10 @@
 						<div class="plans-grid">
 							{#each plans as plan}
 								<div class="plan-card glass-card-static" class:highlighted={plan.highlighted} class:current={plan.current}>
-									{#if plan.highlighted}
-										<div class="plan-badge">Popular</div>
-									{/if}
-									
 									{#if plan.current}
 										<div class="current-badge">Current Plan</div>
+									{:else if plan.highlighted}
+										<div class="plan-badge">Popular</div>
 									{/if}
 									
 									<div class="plan-header">
@@ -274,18 +364,22 @@
 										{/each}
 									</ul>
 									
-								{#if plan.current}
-									<button class="btn btn-secondary" disabled>Current Plan</button>
-								{:else if plan.id === 'pro'}
-									<button class="btn btn-primary" on:click={handleUpgrade} disabled={upgradeLoading}>
-										{upgradeLoading ? 'Loading...' : 'Upgrade'}
-									</button>
-								{:else}
-									<!-- Downgrade handled via Stripe portal -->
-									<button class="btn btn-secondary" on:click={handleManageSubscription} disabled={portalLoading || !data.hasStripeCustomer}>
-										{portalLoading ? 'Loading...' : 'Manage Plan'}
-									</button>
-								{/if}
+									{#if plan.current}
+										<button class="btn btn-secondary" disabled>Current Plan</button>
+									{:else if plan.stripePriceId}
+										<!-- Paid plan - upgrade via checkout -->
+										<button class="btn btn-primary" on:click={() => handleUpgrade(plan.stripePriceId)} disabled={upgradeLoading}>
+											{upgradeLoading ? 'Loading...' : 'Upgrade'}
+										</button>
+									{:else if portalAvailable}
+										<!-- Free plan - downgrade via Stripe portal -->
+										<button class="btn btn-secondary" on:click={handleManageSubscription} disabled={portalLoading}>
+											{portalLoading ? 'Loading...' : 'Manage Plan'}
+										</button>
+									{:else}
+										<!-- Free plan, no portal available -->
+										<span class="plan-note">Current plan</span>
+									{/if}
 								</div>
 							{/each}
 						</div>
@@ -310,8 +404,8 @@
 									</svg>
 								</div>
 								<div class="card-info">
-									<span class="card-brand">{paymentMethod.brand} ending in {paymentMethod.last4}</span>
-									<span class="card-expiry">Expires {paymentMethod.expMonth}/{paymentMethod.expYear}</span>
+									<span class="card-brand">{paymentMethod?.brand} ending in {paymentMethod?.last4}</span>
+									<span class="card-expiry">Expires {paymentMethod?.expMonth}/{paymentMethod?.expYear}</span>
 								</div>
 							</div>
 							<button class="btn btn-sm btn-ghost" on:click={handleUpdatePaymentMethod}>
@@ -326,7 +420,7 @@
 									</svg>
 								</div>
 								<p>No payment method on file</p>
-								{#if subscription.plan !== 'Free'}
+								{#if isPaidPlan}
 									<button class="btn btn-sm btn-primary" on:click={handleUpdatePaymentMethod}>
 										Add payment method
 									</button>
@@ -444,6 +538,110 @@
 	.billing-page {
 		min-height: calc(100vh - 52px - 300px);
 		padding-bottom: var(--space-16);
+		position: relative;
+	}
+	
+	/* Toast Messages */
+	.toast-container {
+		position: fixed;
+		top: var(--space-20);
+		left: 50%;
+		transform: translateX(-50%);
+		z-index: 1000;
+		animation: slideDown 0.3s ease;
+	}
+	
+	@keyframes slideDown {
+		from {
+			transform: translateX(-50%) translateY(-20px);
+			opacity: 0;
+		}
+		to {
+			transform: translateX(-50%) translateY(0);
+			opacity: 1;
+		}
+	}
+	
+	.toast {
+		display: flex;
+		align-items: center;
+		gap: var(--space-3);
+		padding: var(--space-4) var(--space-6);
+		border-radius: var(--radius-lg);
+		font-size: var(--font-size-sm);
+		font-weight: var(--font-weight-medium);
+		box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+	}
+	
+	.toast.success {
+		background: var(--color-success);
+		color: white;
+	}
+	
+	.toast.error {
+		background: var(--color-error);
+		color: white;
+	}
+	
+	/* Sync Overlay */
+	.sync-overlay {
+		position: fixed;
+		inset: 0;
+		background: rgba(255, 255, 255, 0.9);
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		z-index: 999;
+	}
+	
+	.sync-content {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: var(--space-4);
+	}
+	
+	.sync-spinner {
+		width: 40px;
+		height: 40px;
+		border: 3px solid var(--color-bg-tertiary);
+		border-top-color: var(--color-accent);
+		border-radius: 50%;
+		animation: spin 0.8s linear infinite;
+	}
+	
+	@keyframes spin {
+		to {
+			transform: rotate(360deg);
+		}
+	}
+	
+	.sync-content p {
+		font-size: var(--font-size-base);
+		color: var(--color-text-secondary);
+		margin: 0;
+	}
+	
+	/* Billing Warning */
+	.billing-warning {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+		padding: var(--space-3) var(--space-4);
+		margin-top: var(--space-3);
+		background: rgba(255, 69, 58, 0.08);
+		border-radius: var(--radius-md);
+		font-size: var(--font-size-sm);
+		color: var(--color-error);
+	}
+	
+	/* Plan Note */
+	.plan-note {
+		display: block;
+		text-align: center;
+		padding: var(--space-3);
+		font-size: var(--font-size-sm);
+		color: var(--color-text-tertiary);
 	}
 	
 	/* Page Header */
@@ -504,6 +702,16 @@
 	.status-badge.active {
 		background: rgba(48, 209, 88, 0.12);
 		color: var(--color-success);
+	}
+	
+	.status-badge.trialing {
+		background: rgba(0, 113, 227, 0.12);
+		color: var(--color-accent);
+	}
+	
+	.status-badge.free {
+		background: rgba(142, 142, 147, 0.12);
+		color: var(--color-text-tertiary);
 	}
 	
 	.status-badge.cancelled {

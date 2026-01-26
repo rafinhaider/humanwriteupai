@@ -4,16 +4,13 @@
 	
 	export let data: PageData;
 	
-	const { seo, plans, stripeEnabled } = data;
+	const { seo, plans, stripeEnabled, isLoggedIn, currentPlanStripePriceId } = data;
 	
 	let checkoutLoading: string | null = null; // Track which plan is loading
 	let billingInterval: 'monthly' | 'yearly' = 'monthly'; // Toggle state
 	
 	// Check if any plan has yearly pricing
 	$: hasYearlyPricing = plans.some(plan => plan.yearlyStripePriceId);
-	
-	// Debug: log when interval changes
-	$: console.log('Billing interval:', billingInterval, 'Plans with yearly:', plans.filter(p => p.yearlyPrice).map(p => ({ name: p.name, yearly: p.yearlyPrice })));
 	
 	// Get the active price ID based on billing interval
 	function getActivePriceId(plan: typeof plans[0]): string | undefined {
@@ -23,25 +20,40 @@
 		return plan.stripePriceId;
 	}
 	
-	// Get display price based on billing interval
-	function getDisplayPrice(plan: typeof plans[0]): string {
-		if (billingInterval === 'yearly' && plan.yearlyPrice) {
-			return plan.yearlyPrice;
+	// Check if this is the user's current plan
+	function isCurrentPlan(plan: typeof plans[0]): boolean {
+		if (!isLoggedIn) return false;
+		
+		// For free plan: user is on free if they have no stripePriceId
+		if (plan.id === 'free' && !currentPlanStripePriceId) {
+			return true;
 		}
-		return plan.price;
+		
+		// For paid plans: check if the current interval's priceId matches
+		const activePriceId = getActivePriceId(plan);
+		return activePriceId === currentPlanStripePriceId;
 	}
 	
-	// Get price note based on billing interval
-	function getPriceNote(plan: typeof plans[0]): string {
-		if (billingInterval === 'yearly' && plan.yearlyPriceNote) {
-			return plan.yearlyPriceNote;
+	// Get CTA text based on plan state
+	function getCtaText(plan: typeof plans[0]): string {
+		if (isCurrentPlan(plan)) {
+			return 'Current Plan';
 		}
-		return plan.priceNote;
+		if (!isLoggedIn && plan.id !== 'free') {
+			return 'Sign Up to Subscribe';
+		}
+		return plan.cta;
 	}
 	
 	async function handleUpgrade(event: Event, priceId?: string, interval: 'monthly' | 'yearly' = 'monthly') {
 		event.preventDefault();
 		if (checkoutLoading) return;
+		
+		// If not logged in, redirect to login first
+		if (!isLoggedIn) {
+			goto('/auth/login?redirect=/pricing');
+			return;
+		}
 		
 		const planId = priceId || interval;
 		checkoutLoading = planId;
@@ -68,7 +80,9 @@
 			} else if (result.error) {
 				// If not logged in, redirect to login
 				if (response.status === 401) {
-					goto('/login?redirect=/pricing');
+					goto('/auth/login?redirect=/pricing');
+				} else if (response.status === 403) {
+					goto('/check-email?redirect=/pricing');
 				} else {
 					alert(result.error);
 				}
@@ -151,8 +165,11 @@
 			{#key billingInterval}
 			<div class="plans-grid">
 				{#each plans as plan}
-					<div class="plan-card glass-card-static" class:highlighted={plan.highlighted}>
-						{#if plan.highlighted}
+					{@const isCurrent = isCurrentPlan(plan)}
+					<div class="plan-card glass-card-static" class:highlighted={plan.highlighted} class:current={isCurrent}>
+						{#if isCurrent}
+							<div class="plan-badge current-badge">Current Plan</div>
+						{:else if plan.highlighted}
 							<div class="plan-badge">Most Popular</div>
 						{/if}
 						
@@ -190,7 +207,12 @@
 							{/each}
 						</ul>
 						
-						{#if (plan.stripePriceId || plan.yearlyStripePriceId) && stripeEnabled}
+						{#if isCurrent}
+							<!-- User is on this plan -->
+							<button class="btn plan-cta btn-secondary" disabled>
+								Current Plan
+							</button>
+						{:else if (plan.stripePriceId || plan.yearlyStripePriceId) && stripeEnabled}
 							<!-- Stripe plan with dynamic price ID -->
 							{@const activePriceId = getActivePriceId(plan)}
 							<button 
@@ -200,7 +222,7 @@
 								on:click={(e) => handleUpgrade(e, activePriceId, billingInterval)}
 								disabled={checkoutLoading !== null}
 							>
-								{checkoutLoading === activePriceId ? 'Loading...' : plan.cta}
+								{checkoutLoading === activePriceId ? 'Loading...' : getCtaText(plan)}
 							</button>
 						{:else if plan.id === 'pro' || plan.id.startsWith('stripe-')}
 							<!-- Fallback Pro plan (uses env price IDs) -->
@@ -209,10 +231,18 @@
 								on:click={(e) => handleUpgrade(e, undefined, billingInterval)}
 								disabled={checkoutLoading !== null}
 							>
-								{checkoutLoading === billingInterval ? 'Loading...' : plan.cta}
+								{checkoutLoading === billingInterval ? 'Loading...' : getCtaText(plan)}
 							</button>
+						{:else if plan.id === 'free' && isLoggedIn}
+							<!-- Free plan and user is logged in -->
+							<a 
+								href="/dashboard" 
+								class="btn plan-cta btn-secondary"
+							>
+								Go to Dashboard
+							</a>
 						{:else}
-							<!-- Free/Guest plans -->
+							<!-- Free/Guest plans - not logged in -->
 							<a 
 								href={plan.ctaLink} 
 								class="btn plan-cta" 
@@ -370,6 +400,11 @@
 		box-shadow: 0 8px 32px rgba(0, 113, 227, 0.15);
 	}
 	
+	.plan-card.current {
+		border-color: var(--color-success);
+		background: rgba(48, 209, 88, 0.04);
+	}
+	
 	.plan-badge {
 		position: absolute;
 		top: var(--space-4);
@@ -380,6 +415,10 @@
 		font-size: var(--font-size-xs);
 		font-weight: var(--font-weight-semibold);
 		border-radius: var(--radius-full);
+	}
+	
+	.plan-badge.current-badge {
+		background: var(--color-success);
 	}
 	
 	.plan-header {

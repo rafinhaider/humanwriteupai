@@ -25,7 +25,7 @@ let stripe: Stripe | null = null;
 function getStripe(): Stripe | null {
 	if (!STRIPE_SECRET_KEY) return null;
 	if (!stripe) {
-		stripe = new Stripe(STRIPE_SECRET_KEY, { apiVersion: '2025-01-27.acacia' });
+		stripe = new Stripe(STRIPE_SECRET_KEY, { apiVersion: '2025-12-15.clover' });
 	}
 	return stripe;
 }

@@ -12,54 +12,59 @@
 
 import type { PageServerLoad } from './$types';
 import { requireVerifiedAuth } from '$lib/server/auth';
-import { getSubscription, getAvailablePrices } from '$lib/server/billing';
-import { prisma } from '$lib/db/prisma';
+import { getBillingStatus, getAvailablePrices, getAllPlans } from '$lib/server/billing';
 
 export const load: PageServerLoad = async (event) => {
 	// Require authenticated AND verified user
 	requireVerifiedAuth(event);
 
-	const { locals } = event;
+	const { locals, url } = event;
 
-	// Get subscription info
-	const subscription = await getSubscription(locals.user.id);
-
-	// Get user's plan info
-	const user = await prisma.user.findUnique({
-		where: { id: locals.user.id },
-		select: {
-			plan: {
-				select: {
-					name: true,
-					monthlyWordLimit: true,
-					price: true
-				}
-			},
-			stripeCustomerId: true
-		}
-	});
+	// Get comprehensive billing status
+	const billingStatus = await getBillingStatus(locals.user.id);
+	
+	// Get all plans for the plan selector
+	const allPlans = await getAllPlans();
 
 	// Get available prices for upgrade
 	const prices = getAvailablePrices();
+	
+	// Check if this is a return from checkout
+	const isCheckoutSuccess = url.searchParams.get('success') === '1';
+	const isCheckoutCanceled = url.searchParams.get('canceled') === '1';
 
 	return {
-		subscription: subscription ? {
-			status: subscription.status,
-			plan: subscription.plan,
-			periodStart: subscription.periodStart.toISOString(),
-			periodEnd: subscription.periodEnd.toISOString(),
-			cancelAtPeriodEnd: subscription.cancelAtPeriodEnd,
-			hasStripeSubscription: !!subscription.stripeSubscriptionId
+		// Current plan from User.planId
+		currentPlan: billingStatus.currentPlan,
+		// Subscription details
+		subscription: billingStatus.subscription ? {
+			status: billingStatus.subscription.status,
+			periodEnd: billingStatus.subscription.periodEnd,
+			cancelAtPeriodEnd: billingStatus.subscription.cancelAtPeriodEnd,
+			hasStripeSubscription: billingStatus.subscription.hasStripeSubscription
 		} : null,
-		userPlan: user?.plan ? {
-			name: user.plan.name,
-			monthlyWordLimit: user.plan.monthlyWordLimit,
-			price: user.plan.price
-		} : null,
-		hasStripeCustomer: !!user?.stripeCustomerId,
+		// Status flags
+		isActive: billingStatus.isActive,
+		isTrialing: billingStatus.isTrialing,
+		isPastDue: billingStatus.isPastDue,
+		isCanceled: billingStatus.isCanceled,
+		portalAvailable: billingStatus.portalAvailable,
+		// All available plans
+		allPlans: allPlans.map(p => ({
+			id: p.id,
+			name: p.name,
+			monthlyWordLimit: p.monthlyWordLimit,
+			price: p.price,
+			isPaid: !!p.stripePriceId,
+			stripePriceId: p.stripePriceId
+		})),
+		// Price availability
 		prices: {
 			hasMonthly: !!prices.monthly,
 			hasYearly: !!prices.yearly
-		}
+		},
+		// Checkout flow state
+		isCheckoutSuccess,
+		isCheckoutCanceled
 	};
 };

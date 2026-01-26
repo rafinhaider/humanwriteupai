@@ -1,9 +1,13 @@
 // Billing service - server-side only
 // Handles Stripe subscriptions and customer portal
+//
+// IMPORTANT: Stripe is the source of truth for payment state.
+// Plan table is authoritative for app features.
+// User.planId is ONLY updated via webhook events (never from client).
 
 import Stripe from 'stripe';
 import { prisma } from '$lib/db/prisma';
-import { SubscriptionStatus } from '@prisma/client';
+import { SubscriptionStatus, PaymentProvider } from '@prisma/client';
 import { STRIPE_SECRET_KEY, STRIPE_PRICE_PRO_MONTHLY, STRIPE_PRICE_PRO_YEARLY } from '$env/static/private';
 import { PUBLIC_SITE_URL } from '$env/static/public';
 
@@ -18,7 +22,7 @@ if (!STRIPE_SECRET_KEY) {
 }
 
 const stripe = new Stripe(STRIPE_SECRET_KEY || '', {
-	apiVersion: '2025-01-27.acacia'
+	apiVersion: '2025-12-15.clover'
 });
 
 // ============================================================================
@@ -29,12 +33,12 @@ export interface SubscriptionInfo {
 	id: string;
 	userId: string;
 	status: SubscriptionStatus;
-	plan: 'free' | 'pro';
 	priceId: string | null;
 	periodStart: Date;
 	periodEnd: Date;
 	cancelAtPeriodEnd: boolean;
 	stripeSubscriptionId: string | null;
+	stripeCustomerId: string | null;
 }
 
 export interface CheckoutResult {
@@ -50,7 +54,125 @@ export interface PortalResult {
 }
 
 // ============================================================================
-// Helper Functions
+// Plan Lookup Helpers (Single Source of Truth)
+// ============================================================================
+
+/**
+ * CRITICAL: Deterministically find a Plan by its Stripe Price ID
+ * 
+ * This is the ONLY correct way to map a Stripe subscription to a plan.
+ * DO NOT use findFirst or any other method that picks "any" plan.
+ * 
+ * @param priceId - The Stripe Price ID from the subscription
+ * @returns The Plan if found, null otherwise (with error logging)
+ */
+export async function getPlanByStripePriceId(priceId: string): Promise<{
+	id: string;
+	name: string;
+	monthlyWordLimit: number;
+	price: number;
+} | null> {
+	if (!priceId) {
+		console.error('[Billing] getPlanByStripePriceId called with empty priceId');
+		return null;
+	}
+
+	const plan = await prisma.plan.findUnique({
+		where: { stripePriceId: priceId },
+		select: { id: true, name: true, monthlyWordLimit: true, price: true }
+	});
+
+	if (!plan) {
+		// CRITICAL: Do NOT fall back to findFirst or pick any plan!
+		console.error(
+			`[Billing] PLAN_MAPPING_FAILED: No Plan found for Stripe Price ID "${priceId}". ` +
+			`Fix: Add a Plan row with stripePriceId="${priceId}" or check your Stripe Price configuration.`
+		);
+		return null;
+	}
+
+	return plan;
+}
+
+/**
+ * Get the Free plan ID for downgrading users when subscription ends
+ * Free plan is identified by having no stripePriceId and price = 0
+ */
+export async function getFreePlanId(): Promise<string | null> {
+	const freePlan = await prisma.plan.findFirst({
+		where: {
+			stripePriceId: null,
+			price: 0
+		},
+		select: { id: true }
+	});
+
+	if (!freePlan) {
+		console.warn('[Billing] No free plan found in database. User will have planId=null on cancel.');
+	}
+
+	return freePlan?.id || null;
+}
+
+/**
+ * Get the Free plan with full details
+ */
+export async function getFreePlan(): Promise<{
+	id: string;
+	name: string;
+	monthlyWordLimit: number;
+	price: number;
+} | null> {
+	const freePlan = await prisma.plan.findFirst({
+		where: {
+			stripePriceId: null,
+			price: 0
+		},
+		select: { id: true, name: true, monthlyWordLimit: true, price: true }
+	});
+
+	return freePlan;
+}
+
+/**
+ * Get all plans from the database
+ * Returns both free and paid plans for the pricing page
+ */
+export async function getAllPlans(): Promise<Array<{
+	id: string;
+	name: string;
+	monthlyWordLimit: number;
+	price: number;
+	stripePriceId: string | null;
+	stripeProductId: string | null;
+}>> {
+	return prisma.plan.findMany({
+		select: {
+			id: true,
+			name: true,
+			monthlyWordLimit: true,
+			price: true,
+			stripePriceId: true,
+			stripeProductId: true
+		},
+		orderBy: { price: 'asc' }
+	});
+}
+
+/**
+ * Validate that a priceId exists in our Plan table
+ * Used before creating checkout sessions to prevent invalid subscriptions
+ */
+export async function validatePriceId(priceId: string): Promise<boolean> {
+	const plan = await prisma.plan.findUnique({
+		where: { stripePriceId: priceId },
+		select: { id: true }
+	});
+	return !!plan;
+}
+
+// ============================================================================
+// Customer Helper Functions
 // ============================================================================
 
 /**
@@ -146,21 +268,32 @@ export async function findAndLinkStripeCustomer(
 }
 
 /**
- * Map price ID to plan name
+ * Get user's current plan from database
+ * Returns the actual Plan data, not a hardcoded string
  */
-function getPlanFromPriceId(priceId: string | null): 'free' | 'pro' {
-	if (!priceId) return 'free';
-	
-	if (priceId === STRIPE_PRICE_PRO_MONTHLY || priceId === STRIPE_PRICE_PRO_YEARLY) {
-		return 'pro';
-	}
-	
-	// If no specific price IDs configured, assume any price is pro
-	if (!STRIPE_PRICE_PRO_MONTHLY && !STRIPE_PRICE_PRO_YEARLY) {
-		return 'pro';
-	}
-	
-	return 'free';
+export async function getUserCurrentPlan(userId: string): Promise<{
+	id: string;
+	name: string;
+	monthlyWordLimit: number;
+	price: number;
+	stripePriceId: string | null;
+} | null> {
+	const user = await prisma.user.findUnique({
+		where: { id: userId },
+		select: {
+			plan: {
+				select: {
+					id: true,
+					name: true,
+					monthlyWordLimit: true,
+					price: true,
+					stripePriceId: true
+				}
+			}
+		}
+	});
+
+	return user?.plan || null;
 }
 
 // ============================================================================
@@ -169,6 +302,9 @@ function getPlanFromPriceId(priceId: string | null): 'free' | 'pro' {
 
 /**
  * Create a Stripe Checkout session for subscription
+ * 
+ * IMPORTANT: priceId is validated against the Plan table before creating the session.
+ * This prevents users from subscribing to arbitrary Stripe prices that aren't in our system.
  */
 export async function createCheckoutSession(
 	userId: string,
@@ -178,6 +314,14 @@ export async function createCheckoutSession(
 ): Promise<CheckoutResult> {
 	if (!STRIPE_SECRET_KEY) {
 		return { success: false, error: 'Stripe is not configured' };
+	}
+
+	// CRITICAL: Validate priceId against our Plan table
+	// This ensures we only allow subscriptions to prices we recognize
+	const plan = await getPlanByStripePriceId(priceId);
+	if (!plan) {
+		console.error(`[Billing] Checkout rejected: Invalid priceId "${priceId}" - not found in Plan table`);
+		return { success: false, error: 'Invalid price selected. Please refresh and try again.' };
 	}
 
 	// Get or create Stripe customer
@@ -207,29 +351,30 @@ export async function createCheckoutSession(
 					quantity: 1
 				}
 			],
-			success_url: successUrl || `${siteUrl}/billing?success=true`,
-			cancel_url: cancelUrl || `${siteUrl}/pricing?canceled=true`,
+			success_url: successUrl || `${siteUrl}/billing?success=1`,
+			cancel_url: cancelUrl || `${siteUrl}/pricing?canceled=1`,
+			client_reference_id: userId, // For webhook correlation
 			subscription_data: {
 				metadata: {
 					// Include both userId and priceId for auditing/debugging
 					userId,
-					stripePriceId: priceId
+					stripePriceId: priceId,
+					planId: plan.id
 				}
 			},
 			metadata: {
 				// Session metadata - available in checkout.session.completed webhook
 				userId,
-				stripePriceId: priceId
+				stripePriceId: priceId,
+				planId: plan.id
 			},
 			// Allow promotion codes
 			allow_promotion_codes: true,
 			// Collect billing address for tax purposes
 			billing_address_collection: 'auto',
-			// Automatic tax calculation (if enabled in Stripe)
-			// automatic_tax: { enabled: true },
 		});
 
-		console.log(`[Billing] Created checkout session for user ${userId}, priceId: ${priceId}`);
+		console.log(`[Billing] Created checkout session for user ${userId}, plan "${plan.name}" (priceId: ${priceId})`);
 		return { success: true, url: session.url || undefined };
 	} catch (error) {
 		console.error('[Billing] Failed to create checkout session:', error);
@@ -284,7 +429,8 @@ export async function getSubscription(userId: string): Promise<SubscriptionInfo 
 			periodStart: true,
 			periodEnd: true,
 			cancelAtPeriodEnd: true,
-			stripeSubscriptionId: true
+			stripeSubscriptionId: true,
+			stripeCustomerId: true
 		}
 	});
 
@@ -296,12 +442,12 @@ export async function getSubscription(userId: string): Promise<SubscriptionInfo 
 		id: subscription.id,
 		userId: subscription.userId,
 		status: subscription.status,
-		plan: getPlanFromPriceId(subscription.priceId),
 		priceId: subscription.priceId,
 		periodStart: subscription.periodStart,
 		periodEnd: subscription.periodEnd,
 		cancelAtPeriodEnd: subscription.cancelAtPeriodEnd,
-		stripeSubscriptionId: subscription.stripeSubscriptionId
+		stripeSubscriptionId: subscription.stripeSubscriptionId,
+		stripeCustomerId: subscription.stripeCustomerId
 	};
 }
 
@@ -400,6 +546,259 @@ export async function hasActiveSubscription(userId: string): Promise<boolean> {
 
 	return subscription?.status === SubscriptionStatus.ACTIVE || 
 	       subscription?.status === SubscriptionStatus.TRIALING;
+}
+
+// ============================================================================
+// Billing Status (for UI)
+// ============================================================================
+
+export interface BillingStatus {
+	// Current plan from User.planId
+	currentPlan: {
+		id: string;
+		name: string;
+		monthlyWordLimit: number;
+		price: number;
+		isPaid: boolean;
+	} | null;
+	// Subscription info (if any)
+	subscription: {
+		status: SubscriptionStatus;
+		periodEnd: string;
+		cancelAtPeriodEnd: boolean;
+		hasStripeSubscription: boolean;
+	} | null;
+	// Whether user can access Stripe portal
+	portalAvailable: boolean;
+	// Status flags
+	isActive: boolean;
+	isTrialing: boolean;
+	isPastDue: boolean;
+	isCanceled: boolean;
+}
+
+/**
+ * Get comprehensive billing status for a user
+ * This is the recommended function for UI to call
+ */
+export async function getBillingStatus(userId: string): Promise<BillingStatus> {
+	const [currentPlan, subscription, user] = await Promise.all([
+		getUserCurrentPlan(userId),
+		getSubscription(userId),
+		prisma.user.findUnique({
+			where: { id: userId },
+			select: { stripeCustomerId: true }
+		})
+	]);
+
+	const hasStripeCustomer = !!user?.stripeCustomerId;
+	const status = subscription?.status;
+
+	return {
+		currentPlan: currentPlan ? {
+			id: currentPlan.id,
+			name: currentPlan.name,
+			monthlyWordLimit: currentPlan.monthlyWordLimit,
+			price: currentPlan.price,
+			isPaid: !!currentPlan.stripePriceId
+		} : null,
+		subscription: subscription ? {
+			status: subscription.status,
+			periodEnd: subscription.periodEnd.toISOString(),
+			cancelAtPeriodEnd: subscription.cancelAtPeriodEnd,
+			hasStripeSubscription: !!subscription.stripeSubscriptionId
+		} : null,
+		portalAvailable: hasStripeCustomer,
+		isActive: status === SubscriptionStatus.ACTIVE,
+		isTrialing: status === SubscriptionStatus.TRIALING,
+		isPastDue: status === SubscriptionStatus.PAST_DUE,
+		isCanceled: subscription?.cancelAtPeriodEnd || status === SubscriptionStatus.CANCELLED
+	};
+}
+
+// ============================================================================
+// Reconciliation (Sync DB with Stripe)
+// ============================================================================
+
+/**
+ * Map Stripe subscription status to our SubscriptionStatus enum
+ */
+function mapStripeStatus(stripeStatus: string): SubscriptionStatus {
+	switch (stripeStatus) {
+		case 'active':
+			return SubscriptionStatus.ACTIVE;
+		case 'trialing':
+			return SubscriptionStatus.TRIALING;
+		case 'past_due':
+			return SubscriptionStatus.PAST_DUE;
+		case 'unpaid':
+			return SubscriptionStatus.UNPAID;
+		case 'canceled':
+			return SubscriptionStatus.CANCELLED;
+		case 'incomplete':
+		case 'incomplete_expired':
+			return SubscriptionStatus.INCOMPLETE;
+		default:
+			console.warn(`[Billing] Unknown Stripe status: ${stripeStatus}, defaulting to CANCELLED`);
+			return SubscriptionStatus.CANCELLED;
+	}
+}
+
+export interface ReconcileResult {
+	success: boolean;
+	error?: string;
+	updated?: boolean;
+	planId?: string | null;
+	planName?: string | null;
+	subscriptionStatus?: SubscriptionStatus;
+}
+
+/**
+ * Reconcile a user's subscription state with Stripe
+ * Fetches the latest subscription from Stripe and updates the DB accordingly
+ * 
+ * Use this:
+ * - After returning from checkout (success url)
+ * - When billing page loads and detects potential stale status
+ * - Manually via admin action
+ */
+export async function reconcileSubscription(userId: string): Promise<ReconcileResult> {
+	if (!STRIPE_SECRET_KEY) {
+		return { success: false, error: 'Stripe is not configured' };
+	}
+
+	const user = await prisma.user.findUnique({
+		where: { id: userId },
+		select: { stripeCustomerId: true, planId: true }
+	});
+
+	if (!user?.stripeCustomerId) {
+		// No Stripe customer = nothing to reconcile
+		return { success: true, updated: false };
+	}
+
+	try {
+		// Fetch all subscriptions for this customer from Stripe
+		const subscriptions = await stripe.subscriptions.list({
+			customer: user.stripeCustomerId,
+			status: 'all',
+			limit: 10,
+			expand: ['data.items.data.price']
+		});
+
+		// Find the "current" subscription (active or trialing takes priority)
+		const activeStatuses = ['active', 'trialing', 'past_due'];
+		let currentSub = subscriptions.data.find(s => activeStatuses.includes(s.status));
+		
+		// If no active subscription, take the most recent one
+		if (!currentSub && subscriptions.data.length > 0) {
+			currentSub = subscriptions.data[0];
+		}
+
+		if (!currentSub) {
+			// No subscription in Stripe - ensure user is on free plan
+			const freePlanId = await getFreePlanId();
+			
+			// Delete any stale subscription record
+			await prisma.subscription.deleteMany({ where: { userId } });
+			
+			// Set user to free plan if they have a paid plan
+			if (user.planId && user.planId !== freePlanId) {
+				await prisma.user.update({
+					where: { id: userId },
+					data: { planId: freePlanId }
+				});
+			}
+
+			return { 
+				success: true, 
+				updated: true, 
+				planId: freePlanId,
+				planName: 'Free'
+			};
+		}
+
+		// Get the price ID from the subscription
+		const priceId = currentSub.items.data[0]?.price.id || null;
+		const status = mapStripeStatus(currentSub.status);
+
+		// Find the matching plan
+		const plan = priceId ? await getPlanByStripePriceId(priceId) : null;
+
+		// Determine what plan the user should be on
+		let targetPlanId: string | null = null;
+		let targetPlanName: string | null = null;
+
+		if (status === SubscriptionStatus.ACTIVE || 
+			status === SubscriptionStatus.TRIALING ||
+			status === SubscriptionStatus.PAST_DUE) {
+			// Active subscription - use the mapped plan (or keep current if mapping failed)
+			if (plan) {
+				targetPlanId = plan.id;
+				targetPlanName = plan.name;
+			} else {
+				// Plan mapping failed - don't change the user's current plan
+				targetPlanId = user.planId;
+			}
+		} else {
+			// Canceled/expired - downgrade to free
+			const freePlanId = await getFreePlanId();
+			targetPlanId = freePlanId;
+			targetPlanName = 'Free';
+		}
+
+		// Extract period dates safely (newer Stripe SDK types may be stricter)
+		const periodStartTimestamp = (currentSub as unknown as { current_period_start: number }).current_period_start;
+		const periodEndTimestamp = (currentSub as unknown as { current_period_end: number }).current_period_end;
+		const cancelAtEnd = (currentSub as unknown as { cancel_at_period_end: boolean }).cancel_at_period_end;
+
+		// Upsert the subscription record
+		await prisma.subscription.upsert({
+			where: { userId },
+			update: {
+				provider: PaymentProvider.STRIPE,
+				status,
+				stripeCustomerId: user.stripeCustomerId,
+				stripeSubscriptionId: currentSub.id,
+				priceId,
+				periodStart: new Date(periodStartTimestamp * 1000),
+				periodEnd: new Date(periodEndTimestamp * 1000),
+				cancelAtPeriodEnd: cancelAtEnd
+			},
+			create: {
+				userId,
+				provider: PaymentProvider.STRIPE,
+				status,
+				stripeCustomerId: user.stripeCustomerId,
+				stripeSubscriptionId: currentSub.id,
+				priceId,
+				periodStart: new Date(periodStartTimestamp * 1000),
+				periodEnd: new Date(periodEndTimestamp * 1000),
+				cancelAtPeriodEnd: cancelAtEnd
+			}
+		});
+
+		// Update user's plan if changed
+		if (targetPlanId !== user.planId) {
+			await prisma.user.update({
+				where: { id: userId },
+				data: { planId: targetPlanId }
+			});
+			console.log(`[Billing] Reconciled user ${userId} to plan "${targetPlanName}" (${targetPlanId})`);
+		}
+
+		return {
+			success: true,
+			updated: true,
+			planId: targetPlanId,
+			planName: targetPlanName,
+			subscriptionStatus: status
+		};
+
+	} catch (error) {
+		console.error('[Billing] Failed to reconcile subscription:', error);
+		return { success: false, error: 'Failed to sync with Stripe' };
+	}
 }
 
 // ============================================================================
