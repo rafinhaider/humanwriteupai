@@ -51,7 +51,7 @@
 		
 		// If not logged in, redirect to login first
 		if (!isLoggedIn) {
-			goto('/auth/login?redirect=/pricing');
+			goto('/auth/login?next=/pricing');
 			return;
 		}
 		
@@ -80,9 +80,9 @@
 			} else if (result.error) {
 				// If not logged in, redirect to login
 				if (response.status === 401) {
-					goto('/auth/login?redirect=/pricing');
+					goto('/auth/login?next=/pricing');
 				} else if (response.status === 403) {
-					goto('/check-email?redirect=/pricing');
+					goto('/auth/verify?next=/pricing');
 				} else {
 					alert(result.error);
 				}

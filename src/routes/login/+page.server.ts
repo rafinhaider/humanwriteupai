@@ -9,7 +9,7 @@ import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ url }) => {
-	// Preserve redirect parameter
-	const redirectTo = url.searchParams.get('redirect') || '/dashboard';
-	throw redirect(302, `/auth/login?redirect=${encodeURIComponent(redirectTo)}`);
+	// Preserve intent - check both old 'redirect' and new 'next' params
+	const next = url.searchParams.get('next') || url.searchParams.get('redirect') || '/dashboard';
+	throw redirect(302, `/auth/login?next=${encodeURIComponent(next)}`);
 };

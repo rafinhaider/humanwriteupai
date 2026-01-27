@@ -1,30 +1,45 @@
 /**
  * /auth/login - User Login
  * 
- * Supabase Auth handles:
- * - Password verification (NEVER verify passwords ourselves)
- * - Session management
- * - OAuth flows
+ * Login Flow:
+ * 1. User enters email + password
+ * 2. App calls Supabase signInWithPassword
+ * 3. On success: session cookie set
+ * 4. On next server request: check verification state
+ *    - If verified → DB sync + allow access
+ *    - If not verified → redirect to /auth/verify?next=...
  * 
- * OPTION A Behavior:
- * - Users can log in even if email is not verified
- * - Unverified users are redirected to /check-email for protected routes
+ * Google OAuth Flow:
+ * 1. User clicks "Continue with Google"
+ * 2. App initiates Supabase OAuth with redirectTo = /auth/callback?next=...
+ * 3. Google completes auth → returns to callback
+ * 4. Callback handles session + DB sync + redirect
+ * 
+ * Supabase Auth is the ONLY source of truth for authentication.
+ * Intent preservation: Always use next= parameter for redirects.
  */
 
 import { redirect, fail } from '@sveltejs/kit';
 import type { PageServerLoad, Actions } from './$types';
 import { PUBLIC_SITE_URL } from '$env/static/public';
+import { getSafeRedirectDestination } from '$lib/server/auth';
 import { ensureUserInDatabase } from '$lib/server/user-sync';
 
 export const load: PageServerLoad = async ({ locals, url }) => {
 	// If user is already logged in, redirect appropriately
 	if (locals.user) {
+		const destination = getSafeRedirectDestination(url, '/dashboard');
+		
 		if (locals.user.isEmailVerified) {
-			const redirectTo = url.searchParams.get('redirect') || '/account';
-			throw redirect(303, redirectTo);
+			// Verified user - redirect to destination
+			throw redirect(303, destination);
 		} else {
-			// Logged in but not verified - send to check-email
-			throw redirect(303, '/check-email');
+			// Logged in but not verified - send to verify page with intent
+			const next = url.searchParams.get('next');
+			const verifyUrl = next 
+				? `/auth/verify?next=${encodeURIComponent(next)}`
+				: '/auth/verify';
+			throw redirect(303, verifyUrl);
 		}
 	}
 
@@ -33,7 +48,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const errorDescription = url.searchParams.get('error_description');
 
 	return {
-		redirect: url.searchParams.get('redirect') || '/account',
+		// Pass next parameter to the page for form links and redirects
+		next: url.searchParams.get('next') || '/dashboard',
 		oauthError: errorDescription || error || null
 	};
 };
@@ -60,52 +76,71 @@ export const actions: Actions = {
 
 		if (error) {
 			console.error('[Auth] Login error:', error.message);
+			
+			// Check for specific error types
+			const errorLower = error.message.toLowerCase();
+			
+			// Handle email not confirmed error
+			if (errorLower.includes('email not confirmed') || errorLower.includes('not confirmed')) {
+				// User exists but email not verified - redirect to verify page
+				const next = url.searchParams.get('next');
+				const verifyUrl = next 
+					? `/auth/verify?next=${encodeURIComponent(next)}&email=${encodeURIComponent(email)}&registered=1`
+					: `/auth/verify?email=${encodeURIComponent(email)}&registered=1`;
+				throw redirect(303, verifyUrl);
+			}
+			
+			// Generic error - could be wrong password or user doesn't exist
 			return fail(400, {
 				error: 'Invalid email or password',
 				email
 			});
 		}
 
-		// Login successful
+		// Login successful - session cookie is automatically set by Supabase
 		if (data.user) {
-			// Sync user to database (ensures User record exists)
-			// This is a fallback for users who registered before the sync was added
-			try {
-				if (data.user.email) {
-					await ensureUserInDatabase(data.user.id, data.user.email);
-				}
-			} catch (syncError) {
-				console.error('[Auth] Failed to sync user to database:', syncError);
-				// Continue anyway - login was successful
-			}
-
-			// Check if email is verified
+			// Check verification status
 			const isVerified = data.user.email_confirmed_at !== null;
 			
+			// Preserve user intent
+			const destination = getSafeRedirectDestination(url, '/dashboard');
+			
 			if (isVerified) {
-				// Verified user - redirect to intended destination
-				const redirectTo = url.searchParams.get('redirect') || '/account';
-				throw redirect(303, redirectTo);
+				// Verified user - sync to database and redirect to destination
+				try {
+					if (data.user.email) {
+						await ensureUserInDatabase(data.user.id, data.user.email);
+					}
+				} catch (syncError) {
+					console.error('[Auth] Failed to sync user to database:', syncError);
+					// Continue anyway - login was successful
+				}
+				
+				throw redirect(303, destination);
 			} else {
-				// OPTION A: Unverified users are redirected to check-email
-				throw redirect(303, '/check-email');
+				// Unverified user - redirect to verify page with intent preserved
+				const next = url.searchParams.get('next');
+				const verifyUrl = next 
+					? `/auth/verify?next=${encodeURIComponent(next)}`
+					: '/auth/verify';
+				throw redirect(303, verifyUrl);
 			}
 		}
 
-		// Fallback redirect
-		throw redirect(303, '/account');
+		// Fallback redirect (shouldn't reach here)
+		throw redirect(303, getSafeRedirectDestination(url, '/dashboard'));
 	},
 
 	google: async ({ locals, url }) => {
-		// Initiate Google OAuth flow
-		// Use /account as default destination (matches callback route default)
-		const redirectTo = url.searchParams.get('redirect') || '/account';
+		// Preserve user intent for the callback
+		const next = url.searchParams.get('next') || '/dashboard';
 		
+		// Initiate Google OAuth flow
 		const { data, error } = await locals.supabase.auth.signInWithOAuth({
 			provider: 'google',
 			options: {
-				// Use 'next' param which the callback route expects
-				redirectTo: `${PUBLIC_SITE_URL}/auth/callback?next=${encodeURIComponent(redirectTo)}`
+				// Callback will handle DB sync and final redirect
+				redirectTo: `${PUBLIC_SITE_URL}/auth/callback?next=${encodeURIComponent(next)}`
 			}
 		});
 

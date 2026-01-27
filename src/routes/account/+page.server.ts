@@ -3,7 +3,7 @@
  * 
  * Access Control:
  * - Not logged in → redirect to /auth/login
- * - Logged in but NOT verified → redirect to /check-email
+ * - Logged in but NOT verified → redirect to /auth/verify
  * - Verified users → allowed
  * 
  * Supabase Auth is the ONLY source of truth for authentication.

@@ -44,9 +44,9 @@
 	<title>Verify Your Email | HumanWriteup</title>
 </svelte:head>
 
-<div class="check-email-page">
-	<div class="check-email-container">
-		<div class="check-email-card glass-card-static">
+<div class="verify-page">
+	<div class="verify-container">
+		<div class="verify-card glass-card-static">
 			<!-- Icon -->
 			<div class="icon-container">
 				<svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
@@ -56,11 +56,18 @@
 			</div>
 			
 			<!-- Header -->
-			<div class="check-email-header">
-				<h1>Check your email</h1>
-				<p class="subtitle">
-					We've sent a verification link to:
-				</p>
+			<div class="verify-header">
+				{#if data.justRegistered}
+					<h1>Check your inbox</h1>
+					<p class="subtitle">
+						We've sent a verification link to:
+					</p>
+				{:else}
+					<h1>Verify your email</h1>
+					<p class="subtitle">
+						Please verify your email to continue
+					</p>
+				{/if}
 				<p class="email-address">{data.email}</p>
 			</div>
 			
@@ -88,56 +95,66 @@
 			
 			<!-- Instructions -->
 			<div class="instructions">
-				<p>Click the link in the email to verify your account and unlock all features:</p>
-				<ul>
-					<li>Access to dashboard and history</li>
-					<li>Billing and subscription management</li>
-					<li>Higher word limits with paid plans</li>
-				</ul>
+				{#if data.justRegistered}
+					<p>Click the link in the email to verify your account and start using HumanWriteup.</p>
+				{:else}
+					<p>Click the link in the email we sent you to verify your account and unlock:</p>
+					<ul>
+						<li>AI rewriting and detection tools</li>
+						<li>Access to dashboard and history</li>
+						<li>Billing and subscription management</li>
+					</ul>
+				{/if}
 			</div>
 			
-				<!-- Actions -->
+			<!-- Actions -->
 			<div class="actions">
-				<!-- Resend Button -->
-				<form 
-					method="POST" 
-					action="?/resend"
-					use:enhance={() => {
-						isResending = true;
-						return async ({ update }) => {
-							isResending = false;
-							await update();
-						};
-					}}
-				>
-					<button 
-						type="submit" 
-						class="btn btn-primary btn-lg btn-full"
-						disabled={isResending || cooldownSeconds > 0}
+				{#if data.hasSession}
+					<!-- Resend Button (only available if logged in) -->
+					<form 
+						method="POST" 
+						action="?/resend"
+						use:enhance={() => {
+							isResending = true;
+							return async ({ update }) => {
+								isResending = false;
+								await update();
+							};
+						}}
 					>
-						{#if isResending}
-							<span class="spinner"></span>
-							Sending...
-						{:else if cooldownSeconds > 0}
-							Resend in {cooldownSeconds}s
-						{:else}
-							Resend verification email
-						{/if}
-					</button>
-				</form>
-				
-				<!-- Secondary actions -->
-				<div class="secondary-actions">
-					<a href="/ai-rewriter" class="link-btn">
-						Try AI Rewriter
-					</a>
-					<span class="separator">or</span>
-					<form method="POST" action="?/logout" class="inline-form">
-						<button type="submit" class="link-btn">
-							Sign out
+						<button 
+							type="submit" 
+							class="btn btn-primary btn-lg btn-full"
+							disabled={isResending || cooldownSeconds > 0}
+						>
+							{#if isResending}
+								<span class="spinner"></span>
+								Sending...
+							{:else if cooldownSeconds > 0}
+								Resend in {cooldownSeconds}s
+							{:else}
+								Resend verification email
+							{/if}
 						</button>
 					</form>
-				</div>
+					
+					<!-- Sign out option -->
+					<div class="secondary-actions">
+						<form method="POST" action="?/logout" class="inline-form">
+							<button type="submit" class="link-btn">
+								Sign out
+							</button>
+						</form>
+					</div>
+				{:else}
+					<!-- Just registered - show login link -->
+					<a href="/auth/login?next={encodeURIComponent(data.next)}" class="btn btn-primary btn-lg btn-full">
+						Go to Sign In
+					</a>
+					<p class="login-hint">
+						After verifying your email, sign in to continue.
+					</p>
+				{/if}
 			</div>
 			
 			<!-- Troubleshooting -->
@@ -154,7 +171,7 @@
 </div>
 
 <style>
-	.check-email-page {
+	.verify-page {
 		min-height: calc(100vh - 52px);
 		display: flex;
 		align-items: center;
@@ -163,12 +180,12 @@
 		background: var(--gradient-hero);
 	}
 	
-	.check-email-container {
+	.verify-container {
 		width: 100%;
 		max-width: 480px;
 	}
 	
-	.check-email-card {
+	.verify-card {
 		padding: var(--space-10);
 		text-align: center;
 	}
@@ -183,11 +200,11 @@
 		color: var(--color-accent);
 	}
 	
-	.check-email-header {
+	.verify-header {
 		margin-bottom: var(--space-6);
 	}
 	
-	.check-email-header h1 {
+	.verify-header h1 {
 		font-size: var(--font-size-2xl);
 		font-weight: var(--font-weight-semibold);
 		margin-bottom: var(--space-3);
@@ -204,6 +221,7 @@
 		font-weight: var(--font-weight-semibold);
 		color: var(--color-text-primary);
 		margin: var(--space-2) 0 0;
+		word-break: break-all;
 	}
 	
 	.success-banner {
@@ -246,6 +264,10 @@
 		font-size: var(--font-size-sm);
 		color: var(--color-text-secondary);
 		margin: 0 0 var(--space-3);
+	}
+	
+	.instructions p:last-child {
+		margin-bottom: 0;
 	}
 	
 	.instructions ul {
@@ -296,9 +318,11 @@
 		text-decoration: underline;
 	}
 	
-	.separator {
+	.login-hint {
 		font-size: var(--font-size-sm);
 		color: var(--color-text-tertiary);
+		margin: var(--space-4) 0 0;
+		text-align: center;
 	}
 	
 	.troubleshooting {
@@ -345,7 +369,7 @@
 	
 	/* Responsive */
 	@media (max-width: 480px) {
-		.check-email-card {
+		.verify-card {
 			padding: var(--space-6);
 		}
 		
@@ -354,7 +378,7 @@
 			height: 48px;
 		}
 		
-		.check-email-header h1 {
+		.verify-header h1 {
 			font-size: var(--font-size-xl);
 		}
 	}

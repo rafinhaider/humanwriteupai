@@ -1,8 +1,13 @@
 /**
  * /auth/logout - User Logout
  * 
+ * Logout Flow:
+ * 1. User clicks Logout
+ * 2. App calls Supabase signOut
+ * 3. Session cookies cleared
+ * 4. Redirect to /
+ * 
  * Supabase Auth handles session invalidation.
- * This route signs out the user and redirects to home.
  */
 
 import { redirect } from '@sveltejs/kit';
@@ -15,7 +20,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 	}
 	
 	// Always redirect to home
-	throw redirect(302, '/');
+	throw redirect(303, '/');
 };
 
 export const actions: Actions = {
@@ -24,6 +29,6 @@ export const actions: Actions = {
 		await locals.supabase.auth.signOut();
 		
 		// Redirect to home
-		throw redirect(302, '/');
+		throw redirect(303, '/');
 	}
 };

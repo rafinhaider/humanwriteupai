@@ -133,7 +133,7 @@
 			
 			<!-- Toggle to Register -->
 			<div class="login-footer">
-				<p>Don't have an account? <a href="/auth/register?redirect={encodeURIComponent(data.redirect)}" class="link-btn">Create one</a></p>
+				<p>Don't have an account? <a href="/auth/register?next={encodeURIComponent(data.next)}" class="link-btn">Create one</a></p>
 			</div>
 		</div>
 		

@@ -3,7 +3,7 @@
  * 
  * Access Control:
  * - Not logged in → redirect to /auth/login
- * - Logged in but NOT verified → redirect to /check-email
+ * - Logged in but NOT verified → redirect to /auth/verify
  * - Verified users → allowed
  * 
  * Supabase Auth is the ONLY source of truth for authentication.
@@ -15,7 +15,7 @@ import { requireVerifiedAuth } from '$lib/server/auth';
 
 export const load: LayoutServerLoad = async (event) => {
 	// Require authenticated AND verified user
-	// Throws redirect to /auth/login or /check-email if not satisfied
+	// Throws redirect to /auth/login or /auth/verify if not satisfied
 	requireVerifiedAuth(event);
 
 	// event.locals.user is now guaranteed to be non-null and verified

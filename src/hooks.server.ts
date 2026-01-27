@@ -1,16 +1,16 @@
 /**
  * Server Hooks - Runs on every request
  * 
- * Handles:
- * - Supabase session validation (Supabase Auth is the ONLY source of truth)
- * - Email verification status check
- * - IP extraction for rate limiting
- * - Prisma user sync (ensures authenticated users exist in database)
+ * Session Validation (Every Request):
+ * - Server checks Supabase session from cookies
+ * - If no session: locals.user = null
+ * - If session exists: locals.user = { id, email, verified }
+ * - Run DB sync (idempotent upsert) to ensure user exists in Prisma
  * 
  * IMPORTANT:
+ * - Supabase Auth is the ONLY source of truth for authentication
  * - Email verification is mandatory for AI tools and full access
  * - Google OAuth users are treated as verified by default
- * - Guest access has been removed - authentication is required for AI tools
  * 
  * SECURITY NOTE:
  * - We use getUser() instead of getSession() for user identity verification.
@@ -59,8 +59,12 @@ async function getVerifiedUser(supabase: SupabaseClient): Promise<{
  * Sync authenticated user to Prisma database.
  * Creates user if they don't exist, updates email if changed.
  * 
- * This is a safety net - the primary sync happens in /auth/callback.
- * Running on every request ensures users are never missing from the database.
+ * This runs on every request with a session (idempotent upsert).
+ * Safe to run multiple times - ensures user record exists in database
+ * for usage tracking, subscriptions, etc.
+ * 
+ * NOTE: This only creates/updates the User record.
+ * Plans, usage, and subscriptions should NOT be updated without a verified session.
  * 
  * @param userId - Supabase Auth user ID
  * @param email - User's email address
@@ -74,6 +78,7 @@ async function syncUserToDatabase(userId: string, email: string): Promise<void> 
 				id: userId,
 				email: email.toLowerCase().trim()
 				// planId is optional, defaults to null (free tier)
+				// role defaults to USER
 			}
 		});
 	} catch (error) {
@@ -160,6 +165,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 	// 4. Sync authenticated user to Prisma database
 	// This ensures the user exists in our database for usage tracking, etc.
 	// This is idempotent and safe to run on every request
+	// NOTE: Only syncs basic user info, not plans/usage (those require verification)
 	if (verifiedUser && verifiedUser.email) {
 		// Don't await - let it run in background to not block page rendering
 		// The upsert is idempotent so it's safe even if it runs multiple times

@@ -9,9 +9,44 @@
 	
 	// Form values (for maintaining state on error)
 	let email = form?.email || '';
+	let password = '';
+	let confirmPassword = '';
+	
+	// Password validation state
+	let passwordTouched = false;
+	$: passwordErrors = validatePasswordClient(password);
+	$: passwordsMatch = password === confirmPassword || confirmPassword === '';
+	$: isPasswordValid = passwordErrors.length === 0 && password.length > 0;
+	$: canSubmit = email && isPasswordValid && password === confirmPassword;
 	
 	// Get error from form
 	$: error = form?.error;
+	
+	/**
+	 * Client-side password validation
+	 * Rules: min 8 chars, 1 uppercase, 1 number
+	 */
+	function validatePasswordClient(pwd: string): string[] {
+		if (!pwd) return [];
+		
+		const errors: string[] = [];
+		
+		if (pwd.length < 8) {
+			errors.push('At least 8 characters');
+		}
+		if (!/[A-Z]/.test(pwd)) {
+			errors.push('One uppercase letter');
+		}
+		if (!/[0-9]/.test(pwd)) {
+			errors.push('One number');
+		}
+		
+		return errors;
+	}
+	
+	function handlePasswordFocus() {
+		passwordTouched = true;
+	}
 </script>
 
 <svelte:head>
@@ -74,11 +109,48 @@
 						id="password" 
 						name="password" 
 						class="input" 
-						placeholder="Create a password (min. 8 characters)"
+						class:input-error={passwordTouched && passwordErrors.length > 0}
+						placeholder="Create a password"
+						bind:value={password}
+						on:focus={handlePasswordFocus}
 						required
 						autocomplete="new-password"
-						minlength="8"
 					/>
+					<!-- Password Requirements -->
+					{#if passwordTouched || password.length > 0}
+						<div class="password-requirements">
+							<span class="requirement" class:met={password.length >= 8}>
+								<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+									{#if password.length >= 8}
+										<polyline points="20 6 9 17 4 12"></polyline>
+									{:else}
+										<circle cx="12" cy="12" r="10"></circle>
+									{/if}
+								</svg>
+								8+ characters
+							</span>
+							<span class="requirement" class:met={/[A-Z]/.test(password)}>
+								<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+									{#if /[A-Z]/.test(password)}
+										<polyline points="20 6 9 17 4 12"></polyline>
+									{:else}
+										<circle cx="12" cy="12" r="10"></circle>
+									{/if}
+								</svg>
+								1 uppercase
+							</span>
+							<span class="requirement" class:met={/[0-9]/.test(password)}>
+								<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+									{#if /[0-9]/.test(password)}
+										<polyline points="20 6 9 17 4 12"></polyline>
+									{:else}
+										<circle cx="12" cy="12" r="10"></circle>
+									{/if}
+								</svg>
+								1 number
+							</span>
+						</div>
+					{/if}
 				</div>
 				
 				<div class="form-group">
@@ -88,14 +160,22 @@
 						id="confirmPassword" 
 						name="confirmPassword" 
 						class="input" 
+						class:input-error={confirmPassword && !passwordsMatch}
 						placeholder="Confirm your password"
+						bind:value={confirmPassword}
 						required
 						autocomplete="new-password"
-						minlength="8"
 					/>
+					{#if confirmPassword && !passwordsMatch}
+						<span class="field-error">Passwords do not match</span>
+					{/if}
 				</div>
 				
-				<button type="submit" class="btn btn-primary btn-lg btn-full" disabled={isSubmitting}>
+				<button 
+					type="submit" 
+					class="btn btn-primary btn-lg btn-full" 
+					disabled={isSubmitting || !canSubmit}
+				>
 					{#if isSubmitting}
 						<span class="spinner"></span>
 						Creating account...
@@ -117,7 +197,7 @@
 			
 			<!-- Toggle to Login -->
 			<div class="login-footer">
-				<p>Already have an account? <a href="/auth/login?redirect={encodeURIComponent(data.redirect)}" class="link-btn">Sign in</a></p>
+				<p>Already have an account? <a href="/auth/login?next={encodeURIComponent(data.next)}" class="link-btn">Sign in</a></p>
 			</div>
 		</div>
 		
@@ -237,6 +317,39 @@
 		font-size: var(--font-size-sm);
 		font-weight: var(--font-weight-medium);
 		color: var(--color-text-secondary);
+	}
+	
+	.input-error {
+		border-color: var(--color-error) !important;
+	}
+	
+	.field-error {
+		font-size: var(--font-size-xs);
+		color: var(--color-error);
+	}
+	
+	/* Password Requirements */
+	.password-requirements {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-3);
+		margin-top: var(--space-2);
+	}
+	
+	.requirement {
+		display: flex;
+		align-items: center;
+		gap: var(--space-1);
+		font-size: var(--font-size-xs);
+		color: var(--color-text-tertiary);
+	}
+	
+	.requirement.met {
+		color: var(--color-success);
+	}
+	
+	.requirement svg {
+		flex-shrink: 0;
 	}
 	
 	.btn-full {

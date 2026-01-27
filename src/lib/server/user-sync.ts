@@ -1,16 +1,23 @@
 /**
  * User Sync - Ensures Supabase Auth users exist in the database
  * 
+ * DB Sync Rules:
+ * - Only run DB sync AFTER a session exists
+ * - On first sync: create Prisma User with default role (USER) and no plan (free tier)
+ * - This is idempotent - safe to call multiple times
+ * 
  * Supabase Auth creates users in auth.users, but our application
  * needs users in the public.User table for:
  * - Usage tracking
  * - Subscription management
  * - Detection history
  * 
- * This module ensures users are synced to the database when they:
- * - Register via email/password
- * - Sign up/in via OAuth (Google)
- * - Complete email verification
+ * Called from:
+ * - /auth/callback (after session is established)
+ * - hooks.server.ts (safety net on every request with session)
+ * 
+ * NOTE: Plans, usage, and subscriptions should NOT be updated
+ * without a verified session - that enforcement happens elsewhere.
  */
 
 import { prisma } from '$lib/db';
@@ -27,6 +34,8 @@ function devLog(...args: unknown[]) {
  * Ensure a user exists in the database.
  * Creates the user if they don't exist, returns existing user otherwise.
  * 
+ * This should ONLY be called after a session exists.
+ * 
  * @param userId - Supabase Auth user ID (UUID)
  * @param email - User's email address
  * @returns The user record from the database
@@ -39,7 +48,9 @@ export async function ensureUserInDatabase(userId: string, email: string) {
 		});
 
 		if (!user) {
-			// User doesn't exist, create them
+			// User doesn't exist, create them with defaults
+			// - role: defaults to USER (from Prisma schema)
+			// - planId: null (free tier)
 			user = await prisma.user.create({
 				data: {
 					id: userId,

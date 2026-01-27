@@ -182,8 +182,8 @@
 						<h2>Sign in to use the AI Rewriter</h2>
 						<p>Create a free account to transform your AI-generated text into natural, human-like content.</p>
 						<div class="auth-actions">
-							<a href="/auth/login?redirect=/ai-rewriter" class="btn btn-primary btn-lg">Sign In</a>
-							<a href="/auth/register?redirect=/ai-rewriter" class="btn btn-secondary btn-lg">Create Account</a>
+							<a href="/auth/login?next=/ai-rewriter" class="btn btn-primary btn-lg">Sign In</a>
+							<a href="/auth/register?next=/ai-rewriter" class="btn btn-secondary btn-lg">Create Account</a>
 						</div>
 						<p class="auth-note">Free accounts get 500 words per month. No credit card required.</p>
 					{:else}
@@ -197,7 +197,7 @@
 						<h2>Verify your email to continue</h2>
 						<p>Please check your inbox and click the verification link to use the AI rewriter.</p>
 						<div class="auth-actions">
-							<a href="/check-email" class="btn btn-primary btn-lg">Verify Email</a>
+							<a href="/auth/verify?next=/ai-rewriter" class="btn btn-primary btn-lg">Verify Email</a>
 						</div>
 						<p class="auth-note">Check your spam folder if you don't see the email.</p>
 					{/if}

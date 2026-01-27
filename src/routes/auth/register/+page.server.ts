@@ -1,36 +1,69 @@
 /**
  * /auth/register - User Registration
  * 
- * Supabase Auth handles:
- * - User creation
- * - Password hashing (NEVER hash passwords ourselves)
- * - Email verification email sending
+ * Signup Flow:
+ * 1. User enters email, password, confirm password
+ * 2. App validates password (8+ chars, 1 uppercase, 1 number)
+ * 3. App calls Supabase signUp with emailRedirectTo = /auth/callback
+ * 4. Supabase creates auth user and sends verification email
+ * 5. Redirect to /auth/verify to show "Check your inbox" message
+ * 6. User clicks email link → lands on /auth/callback
+ * 7. Callback exchanges code → session → DB sync → redirect
  * 
- * OPTION A Behavior:
- * - Users can log in immediately after registration
- * - Users are RESTRICTED until email is verified
- * - Unverified users can use AI tools as GUESTS
+ * IMPORTANT:
+ * - Supabase Auth handles password hashing (NEVER hash passwords ourselves)
+ * - DB sync ONLY happens in /auth/callback after session is created
+ * - No Prisma User record is created here
+ * 
+ * Supabase Auth is the ONLY source of truth for authentication.
  */
 
 import { redirect, fail } from '@sveltejs/kit';
 import type { PageServerLoad, Actions } from './$types';
 import { PUBLIC_SITE_URL } from '$env/static/public';
-import { ensureUserInDatabase } from '$lib/server/user-sync';
+import { getSafeRedirectDestination } from '$lib/server/auth';
+
+// Password validation regex patterns
+const PASSWORD_MIN_LENGTH = 8;
+const PASSWORD_HAS_UPPERCASE = /[A-Z]/;
+const PASSWORD_HAS_NUMBER = /[0-9]/;
+
+/**
+ * Validate password strength per specification:
+ * - Minimum 8 characters
+ * - At least 1 uppercase letter
+ * - At least 1 number
+ */
+function validatePassword(password: string): { valid: boolean; error?: string } {
+	if (password.length < PASSWORD_MIN_LENGTH) {
+		return { valid: false, error: 'Password must be at least 8 characters' };
+	}
+	
+	if (!PASSWORD_HAS_UPPERCASE.test(password)) {
+		return { valid: false, error: 'Password must contain at least one uppercase letter' };
+	}
+	
+	if (!PASSWORD_HAS_NUMBER.test(password)) {
+		return { valid: false, error: 'Password must contain at least one number' };
+	}
+	
+	return { valid: true };
+}
 
 export const load: PageServerLoad = async ({ locals, url }) => {
-	// If user is already logged in, redirect appropriately
+	// If user is already logged in and verified, redirect to destination
 	if (locals.user) {
 		if (locals.user.isEmailVerified) {
-			const redirectTo = url.searchParams.get('redirect') || '/dashboard';
-			throw redirect(302, redirectTo);
-		} else {
-			// Logged in but not verified - send to check-email
-			throw redirect(302, '/check-email');
+			const destination = getSafeRedirectDestination(url, '/dashboard');
+			throw redirect(303, destination);
 		}
+		// Note: We don't redirect unverified users here because they might be 
+		// coming back to register page. The form action will handle the redirect.
 	}
 
 	return {
-		redirect: url.searchParams.get('redirect') || '/dashboard'
+		// Pass next parameter to the page for form links
+		next: url.searchParams.get('next') || '/dashboard'
 	};
 };
 
@@ -41,7 +74,7 @@ export const actions: Actions = {
 		const password = formData.get('password') as string;
 		const confirmPassword = formData.get('confirmPassword') as string;
 
-		// Validate inputs
+		// Validate required inputs
 		if (!email || !password) {
 			return fail(400, {
 				error: 'Email and password are required',
@@ -58,10 +91,11 @@ export const actions: Actions = {
 			});
 		}
 
-		// Validate password strength
-		if (password.length < 8) {
+		// Validate password strength (before calling Supabase)
+		const passwordValidation = validatePassword(password);
+		if (!passwordValidation.valid) {
 			return fail(400, {
-				error: 'Password must be at least 8 characters',
+				error: passwordValidation.error,
 				email
 			});
 		}
@@ -74,13 +108,17 @@ export const actions: Actions = {
 			});
 		}
 
+		// Preserve user intent for the callback redirect
+		const next = url.searchParams.get('next') || '/dashboard';
+
 		// Sign up with Supabase Auth
-		// Supabase handles password hashing and email verification
+		// Supabase handles password hashing and sends verification email
 		const { data, error } = await locals.supabase.auth.signUp({
 			email,
 			password,
 			options: {
-				emailRedirectTo: `${PUBLIC_SITE_URL}/auth/callback`
+				// After email verification, redirect to callback with intent preserved
+				emailRedirectTo: `${PUBLIC_SITE_URL}/auth/callback?next=${encodeURIComponent(next)}`
 			}
 		});
 
@@ -88,11 +126,14 @@ export const actions: Actions = {
 			console.error('[Auth] Registration error:', error.message);
 			
 			// Handle specific error cases
-			if (error.message.includes('already registered')) {
-				return fail(400, {
-					error: 'An account with this email already exists',
-					email
-				});
+			const errorLower = error.message.toLowerCase();
+			
+			if (errorLower.includes('already registered') || errorLower.includes('user already registered')) {
+				// User exists - they should login or verify their email
+				// Redirect to verify page with their email so they can request a new verification link
+				console.log('[Auth] User already exists, redirecting to verify:', email);
+				const verifyUrl = `/auth/verify?email=${encodeURIComponent(email)}&registered=1${next && next !== '/dashboard' ? `&next=${encodeURIComponent(next)}` : ''}`;
+				throw redirect(303, verifyUrl);
 			}
 			
 			return fail(400, {
@@ -101,24 +142,26 @@ export const actions: Actions = {
 			});
 		}
 
-		// User created successfully
-		// OPTION A: User can log in immediately, but is restricted until verified
+		// User created in Supabase Auth
+		// NOTE: We do NOT sync to Prisma here - that happens in /auth/callback after verification
+		
 		if (data.user) {
-			// Sync user to database (creates User record with Supabase user ID)
-			try {
-				await ensureUserInDatabase(data.user.id, email);
-			} catch (syncError) {
-				console.error('[Auth] Failed to sync user to database:', syncError);
-				// Don't fail registration if sync fails - user can still use the app
-				// The sync will be retried on next login or callback
-			}
+			// Check if Supabase auto-confirmed the email (shouldn't happen with email verification enabled)
+			const isAutoVerified = data.user.email_confirmed_at !== null;
 			
-			// Redirect to check-email page to prompt verification
-			throw redirect(302, '/check-email');
+			if (isAutoVerified) {
+				// Edge case: email was auto-confirmed (unusual config)
+				// Session should already be set, redirect to callback to handle DB sync
+				throw redirect(303, `/auth/callback?next=${encodeURIComponent(next)}`);
+			}
 		}
 
-		// Fallback redirect
-		const redirectTo = url.searchParams.get('redirect') || '/check-email';
-		throw redirect(302, redirectTo);
+		// Normal flow: verification email sent
+		// Redirect to verify page with intent preserved and email for display
+		// The verify page will show "Check your inbox" message
+		console.log('[Auth] Registration successful, redirecting to verify page for:', email);
+		
+		const verifyUrl = `/auth/verify?registered=1&email=${encodeURIComponent(email)}${next && next !== '/dashboard' ? `&next=${encodeURIComponent(next)}` : ''}`;
+		throw redirect(303, verifyUrl);
 	}
 };
