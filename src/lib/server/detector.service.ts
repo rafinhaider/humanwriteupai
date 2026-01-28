@@ -145,14 +145,19 @@ function generateExplanation(percentage: number): string {
 // ============================================================================
 
 /**
- * Log detection result to history for paid users only
+ * Log detection result to history for authenticated users
  * Non-blocking - failures are logged but don't affect the response
  */
-async function logDetectionHistory(userId: string, percentage: number): Promise<void> {
+async function logDetectionHistory(
+	userId: string, 
+	inputText: string, 
+	percentage: number
+): Promise<void> {
 	try {
 		await prisma.detectionHistory.create({
 			data: {
 				userId,
+				inputText,
 				percentage
 			}
 		});
@@ -280,13 +285,10 @@ export async function detectAI(request: DetectRequest): Promise<DetectResult | D
 		console.error('[DetectorService] Failed to record usage:', usageError);
 	}
 
-	// Step 7: Log history for paid users only
+	// Step 7: Log history for authenticated users
 	if (userId) {
-		const userType = await getUserType(userId);
-		if (userType === 'paid') {
-			// Non-blocking - don't await
-			logDetectionHistory(userId, percentage);
-		}
+		// Non-blocking - don't await
+		logDetectionHistory(userId, validatedText, percentage);
 	}
 
 	// Step 8: Return percentage and explanation

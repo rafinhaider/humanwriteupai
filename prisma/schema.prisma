@@ -61,6 +61,7 @@ model User {
   plan             Plan?              @relation(fields: [planId], references: [id])
   usages           Usage[]
   detectionHistory DetectionHistory[]
+  rewriteHistory   RewriteHistory[]
   subscription     Subscription?
 }
 
@@ -98,12 +99,29 @@ model Usage {
 model DetectionHistory {
   id         String   @id @default(cuid())
   userId     String
+  inputText  String   @db.Text    // Store the analyzed text
   percentage Int
   createdAt  DateTime @default(now())
 
-  user User @relation(fields: [userId], references: [id])
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+  @@index([userId, createdAt(sort: Desc)])  // For efficient history queries
+}
+
+model RewriteHistory {
+  id         String   @id @default(cuid())
+  userId     String
+  inputText  String   @db.Text    // Original text before rewriting
+  outputText String   @db.Text    // Rewritten text
+  wordCount  Int                   // Word count of input text
+  mode       String   @default("standard")  // Rewrite mode used
+  createdAt  DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([userId, createdAt(sort: Desc)])  // For efficient history queries
 }
 
 model Subscription {

@@ -3,6 +3,7 @@
 
 import { naturalwriteHumanize, RewriterValidationError, RewriterConfigError, RewriterServiceError } from './providers/naturalwrite.rewriter';
 import { checkUsageLimit, recordUsage, countWords, type UsageIdentifier } from './usage';
+import { prisma } from '$lib/db/prisma';
 
 // ============================================================================
 // Types
@@ -141,6 +142,36 @@ function validateInput(text: unknown): ValidationResult | ValidationError {
 }
 
 // ============================================================================
+// History Logging
+// ============================================================================
+
+/**
+ * Log rewrite result to history for authenticated users
+ * Non-blocking - failures are logged but don't affect the response
+ */
+async function logRewriteHistory(
+	userId: string,
+	inputText: string,
+	outputText: string,
+	wordCount: number,
+	mode: string
+): Promise<void> {
+	try {
+		await prisma.rewriteHistory.create({
+			data: {
+				userId,
+				inputText,
+				outputText,
+				wordCount,
+				mode
+			}
+		});
+	} catch (error) {
+		console.error('[RewriterService] Failed to log rewrite history:', error);
+	}
+}
+
+// ============================================================================
 // Main Service Function
 // ============================================================================
 
@@ -245,7 +276,14 @@ export async function rewriteText(request: RewriteRequest): Promise<RewriteResul
 		console.error('[RewriterService] Failed to record usage:', usageError);
 	}
 
-	// Step 6: Return rewritten text
+	// Step 6: Log history for authenticated users
+	if (userId) {
+		const mode = request.options?.mode ?? 'standard';
+		// Non-blocking - don't await
+		logRewriteHistory(userId, validatedText, rewrittenText, wordCount, mode);
+	}
+
+	// Step 7: Return rewritten text
 	return {
 		text: rewrittenText
 	};

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { PageData } from './$types';
-	import { UsageMeter, LoadingState } from '$lib/components';
+	import { UsageMeter, LoadingState, HistoryDetailModal } from '$lib/components';
 	import { onMount } from 'svelte';
 	
 	export let data: PageData;
@@ -22,20 +22,25 @@
 		monthly: { used: 0, limit: planLimit }
 	};
 	
-	// History placeholder data
-	let historyLoading = true;
-	let rewriteHistory: Array<{
-		id: string;
-		preview: string;
-		wordCount: number;
-		createdAt: string;
-	}> = [];
-	let detectionHistory: Array<{
-		id: string;
-		preview: string;
-		score: number;
-		createdAt: string;
-	}> = [];
+	// History data from server
+	let historyLoading = false;  // Data comes from server, no client-side loading needed
+	let rewriteHistory = data.rewriteHistory;
+	let detectionHistory = data.detectionHistory;
+	
+	// Modal state
+	let modalOpen = false;
+	let modalType: 'rewrite' | 'detection' | null = null;
+	let modalItemId: string | null = null;
+	
+	function openHistoryModal(type: 'rewrite' | 'detection', id: string) {
+		modalType = type;
+		modalItemId = id;
+		modalOpen = true;
+	}
+	
+	function closeHistoryModal() {
+		modalOpen = false;
+	}
 	
 	onMount(async () => {
 		// Fetch monthly usage
@@ -55,11 +60,6 @@
 		} finally {
 			usageLoading = false;
 		}
-		
-		// Simulate history loading (placeholder - no API exists yet)
-		setTimeout(() => {
-			historyLoading = false;
-		}, 500);
 	});
 	
 	function formatDate(dateStr: string): string {
@@ -201,10 +201,12 @@
 						<ul class="history-list">
 							{#each rewriteHistory as item}
 								<li class="history-item">
-									<div class="item-content">
-										<p class="item-preview">{item.preview}</p>
-										<span class="item-meta">{item.wordCount} words • {formatDate(item.createdAt)}</span>
-									</div>
+									<button class="history-item-button" on:click={() => openHistoryModal('rewrite', item.id)}>
+										<div class="item-content">
+											<p class="item-preview">{item.preview}</p>
+											<span class="item-meta">{item.wordCount} words • {formatDate(item.createdAt)}</span>
+										</div>
+									</button>
 								</li>
 							{/each}
 						</ul>
@@ -237,10 +239,12 @@
 						<ul class="history-list">
 							{#each detectionHistory as item}
 								<li class="history-item">
-									<div class="item-content">
-										<p class="item-preview">{item.preview}</p>
-										<span class="item-meta">{item.score}% AI • {formatDate(item.createdAt)}</span>
-									</div>
+									<button class="history-item-button" on:click={() => openHistoryModal('detection', item.id)}>
+										<div class="item-content">
+											<p class="item-preview">{item.preview}</p>
+											<span class="item-meta">{item.score}% AI • {formatDate(item.createdAt)}</span>
+										</div>
+									</button>
 								</li>
 							{/each}
 						</ul>
@@ -299,6 +303,14 @@
 		</div>
 	</section>
 </div>
+
+<!-- History Detail Modal -->
+<HistoryDetailModal 
+	bind:isOpen={modalOpen}
+	type={modalType}
+	itemId={modalItemId}
+	on:close={closeHistoryModal}
+/>
 
 <style>
 	.dashboard-page {
@@ -552,12 +564,33 @@
 	}
 	
 	.history-item {
-		padding: var(--space-3) 0;
+		padding: 0;
 		border-bottom: 1px solid rgba(0, 0, 0, 0.04);
 	}
 	
 	.history-item:last-child {
 		border-bottom: none;
+	}
+	
+	.history-item-button {
+		width: 100%;
+		text-align: left;
+		background: transparent;
+		border: none;
+		cursor: pointer;
+		border-radius: var(--radius-md);
+		padding: var(--space-3);
+		margin: 0;
+		transition: background-color var(--transition-fast);
+	}
+	
+	.history-item-button:hover {
+		background: rgba(0, 0, 0, 0.02);
+	}
+	
+	.history-item-button:focus {
+		outline: 2px solid var(--color-accent);
+		outline-offset: 2px;
 	}
 	
 	.item-content {
