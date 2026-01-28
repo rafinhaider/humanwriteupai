@@ -2,7 +2,7 @@
  * /logout - Legacy logout route redirect
  * 
  * Redirects to the new Supabase Auth logout route.
- * Kept for backward compatibility with existing links.
+ * Kept for   backward compatibility with existing links.
  */
 
 import { redirect } from '@sveltejs/kit';
