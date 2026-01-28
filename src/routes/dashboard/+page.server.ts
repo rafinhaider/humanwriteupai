@@ -11,11 +11,21 @@ function createPreview(text: string, maxLength = 100): string {
 	return text.slice(0, maxLength).trim() + '...';
 }
 
+/**
+ * Get today's date at midnight (UTC) for filtering
+ * Matches the pattern used in usage.ts
+ */
+function getTodayStart(): Date {
+	const now = new Date();
+	return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+}
+
 export const load: PageServerLoad = async ({ locals }) => {
 	const userId = locals.user!.id;
+	const todayStart = getTodayStart();
 	
 	// Fetch all data in parallel for better performance
-	const [billingStatus, rewriteHistory, detectionHistory] = await Promise.all([
+	const [billingStatus, rewriteHistory, detectionHistory, detectionsTodayCount] = await Promise.all([
 		getBillingStatus(userId),
 		
 		// Fetch recent rewrites
@@ -32,7 +42,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 			}
 		}),
 		
-		// Fetch recent detections
+		// Fetch recent detections (for history display)
 		prisma.detectionHistory.findMany({
 			where: { userId },
 			orderBy: { createdAt: 'desc' },
@@ -42,6 +52,16 @@ export const load: PageServerLoad = async ({ locals }) => {
 				inputText: true,
 				percentage: true,
 				createdAt: true
+			}
+		}),
+		
+		// Count detections from today only (for "Detections Today" stat)
+		prisma.detectionHistory.count({
+			where: {
+				userId,
+				createdAt: {
+					gte: todayStart
+				}
 			}
 		})
 	]);
@@ -59,6 +79,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 			preview: createPreview(item.inputText),
 			score: item.percentage,
 			createdAt: item.createdAt.toISOString()
-		}))
+		})),
+		detectionsTodayCount
 	};
 };

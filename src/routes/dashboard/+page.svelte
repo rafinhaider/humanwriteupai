@@ -150,7 +150,7 @@
 						</svg>
 					</div>
 					<div class="stat-content">
-						<span class="stat-value">{detectionHistory.length}</span>
+						<span class="stat-value">{data.detectionsTodayCount}</span>
 						<span class="stat-label">Detections Today</span>
 					</div>
 				</div>
