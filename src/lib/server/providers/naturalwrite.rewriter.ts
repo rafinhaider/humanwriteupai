@@ -87,7 +87,7 @@ export async function naturalwriteHumanize(content: string): Promise<string> {
 			method: 'POST',
 			headers: {
 				'Content-Type': 'application/json',
-				Authorization: `Bearer ${AI_REWRITER_API_KEY}`
+				'x-api-key': AI_REWRITER_API_KEY
 			},
 			body: JSON.stringify(requestBody),
 			signal: controller.signal
@@ -147,6 +147,9 @@ export async function naturalwriteHumanize(content: string): Promise<string> {
  */
 async function handleErrorResponse(response: Response): Promise<never> {
 	const status = response.status;
+	
+	// Log the actual status for debugging
+	console.error(`[NaturalWrite] API error - Status: ${status}`);
 
 	switch (status) {
 		case 400:
