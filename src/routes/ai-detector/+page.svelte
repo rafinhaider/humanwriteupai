@@ -312,6 +312,9 @@
 	.detector-page {
 		min-height: calc(100vh - 52px - 300px);
 		padding-bottom: var(--space-16);
+		width: 100%;
+		max-width: 100vw;
+		overflow-x: hidden;
 	}
 	
 	/* Auth Gate */
@@ -653,11 +656,16 @@
 		
 		.disclaimer-text {
 			font-size: var(--font-size-xs);
+			word-wrap: break-word;
+			overflow-wrap: break-word;
 		}
 		
 		.workspace {
 			padding: var(--space-4);
 			border-radius: var(--radius-xl);
+			width: 100%;
+			max-width: 100%;
+			box-sizing: border-box;
 		}
 		
 		.result-disclaimer {
@@ -666,6 +674,8 @@
 		
 		.result-disclaimer p {
 			font-size: var(--font-size-xs);
+			word-wrap: break-word;
+			overflow-wrap: break-word;
 		}
 		
 		.btn-reset {
@@ -675,6 +685,11 @@
 		
 		.loading-section {
 			min-height: 160px;
+		}
+		
+		.page-description {
+			word-wrap: break-word;
+			overflow-wrap: break-word;
 		}
 	}
 </style>

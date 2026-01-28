@@ -360,6 +360,9 @@
 	.rewriter-page {
 		min-height: calc(100vh - 52px - 300px);
 		padding-bottom: var(--space-16);
+		width: 100%;
+		max-width: 100vw;
+		overflow-x: hidden;
 	}
 	
 	/* Auth Gate */
@@ -684,10 +687,20 @@
 		.workspace {
 			padding: var(--space-3);
 			border-radius: var(--radius-xl);
+			width: 100%;
+			max-width: 100%;
+			box-sizing: border-box;
+		}
+		
+		.workspace-grid {
+			width: 100%;
+			max-width: 100%;
 		}
 		
 		.panel-title {
 			font-size: var(--font-size-sm);
+			word-wrap: break-word;
+			overflow-wrap: break-word;
 		}
 		
 		.btn-action {
@@ -697,6 +710,11 @@
 		.output-loading,
 		.output-content {
 			min-height: 220px;
+		}
+		
+		.page-description {
+			word-wrap: break-word;
+			overflow-wrap: break-word;
 		}
 	}
 </style>

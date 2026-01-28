@@ -483,6 +483,9 @@
 		display: grid;
 		grid-template-columns: repeat(2, 1fr);
 		gap: var(--space-6);
+		width: 100%;
+		max-width: 100%;
+		box-sizing: border-box;
 	}
 	
 	.history-panel {
@@ -490,6 +493,10 @@
 		min-height: 300px;
 		display: flex;
 		flex-direction: column;
+		width: 100%;
+		max-width: 100%;
+		box-sizing: border-box;
+		overflow: hidden;
 	}
 	
 	.history-header {
@@ -561,6 +568,9 @@
 	.history-list {
 		list-style: none;
 		flex: 1;
+		width: 100%;
+		max-width: 100%;
+		overflow: hidden;
 	}
 	
 	.history-item {
@@ -582,6 +592,8 @@
 		padding: var(--space-3);
 		margin: 0;
 		transition: background-color var(--transition-fast);
+		box-sizing: border-box;
+		min-width: 0;
 	}
 	
 	.history-item-button:hover {
@@ -597,6 +609,8 @@
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-1);
+		min-width: 0;
+		width: 100%;
 	}
 	
 	.item-preview {
@@ -606,11 +620,20 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
+		max-width: 100%;
+		word-wrap: break-word;
+		overflow-wrap: break-word;
 	}
 	
 	.item-meta {
 		font-size: var(--font-size-xs);
 		color: var(--color-text-tertiary);
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		max-width: 100%;
+		word-wrap: break-word;
+		overflow-wrap: break-word;
 	}
 	
 	/* Subscription Section */
@@ -724,6 +747,15 @@
 			justify-content: center;
 		}
 		
+		.history-grid {
+			grid-template-columns: 1fr;
+			gap: var(--space-4);
+		}
+		
+		.history-panel {
+			min-height: 250px;
+		}
+		
 		.subscription-card {
 			padding: var(--space-6);
 		}
@@ -740,6 +772,17 @@
 		
 		.cta-note {
 			text-align: center;
+		}
+	}
+	
+	@media (max-width: 480px) {
+		.history-panel {
+			padding: var(--space-4);
+		}
+		
+		.item-preview,
+		.item-meta {
+			font-size: var(--font-size-xs);
 		}
 	}
 </style>

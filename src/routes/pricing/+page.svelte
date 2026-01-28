@@ -305,6 +305,9 @@
 <style>
 	.pricing-page {
 		min-height: calc(100vh - 52px - 300px);
+		width: 100%;
+		max-width: 100vw;
+		overflow-x: hidden;
 	}
 	
 	/* Hero */
@@ -623,6 +626,23 @@
 		.cta-buttons {
 			flex-direction: column;
 			align-items: center;
+		}
+		
+		.plan-card {
+			width: 100%;
+			max-width: 100%;
+			box-sizing: border-box;
+		}
+		
+		.plan-name,
+		.plan-description {
+			word-wrap: break-word;
+			overflow-wrap: break-word;
+		}
+		
+		.hero-subtext {
+			word-wrap: break-word;
+			overflow-wrap: break-word;
 		}
 	}
 </style>

@@ -117,12 +117,27 @@
 	padding: 0;
 }
 
+/* Prevent horizontal overflow for media and form elements */
+img, svg, video, iframe, canvas, embed, object {
+	max-width: 100%;
+	height: auto;
+}
+
+/* Ensure text elements wrap properly */
+p, h1, h2, h3, h4, h5, h6, span, a, li, td, th {
+	word-wrap: break-word;
+	overflow-wrap: break-word;
+}
+
 html {
 	font-size: 16px;
 	-webkit-font-smoothing: antialiased;
 	-moz-osx-font-smoothing: grayscale;
 	text-rendering: optimizeLegibility;
 	scroll-behavior: smooth;
+	overflow-x: hidden;
+	width: 100%;
+	max-width: 100vw;
 }
 
 body {
@@ -133,6 +148,10 @@ body {
 	color: var(--color-text-primary);
 	background: var(--color-bg-primary);
 	min-height: 100vh;
+	overflow-x: hidden;
+	width: 100%;
+	max-width: 100vw;
+	position: relative;
 }
 
 /* ============================================
@@ -185,6 +204,7 @@ a:hover {
 	max-width: var(--container-max);
 	margin: 0 auto;
 	padding: 0 var(--space-6);
+	box-sizing: border-box;
 }
 
 .container-narrow {
@@ -615,13 +635,41 @@ a:hover {
 	h1 {
 		font-size: var(--font-size-4xl);
 	}
+	
+	/* Prevent text overflow */
+	* {
+		word-wrap: break-word;
+		overflow-wrap: break-word;
+	}
+	
+	/* Ensure images and media don't overflow */
+	img, video, iframe {
+		max-width: 100%;
+		height: auto;
+	}
 }
 
 @media (max-width: 480px) {
+	.container {
+		padding: 0 var(--space-3);
+	}
+	
 	.btn-lg {
 		padding: var(--space-3) var(--space-6);
 		font-size: var(--font-size-base);
 		min-height: 48px;
+	}
+	
+	/* Extra small screens - ensure everything fits */
+	* {
+		word-wrap: break-word;
+		overflow-wrap: break-word;
+	}
+	
+	/* Prevent any element from exceeding viewport */
+	body > * {
+		max-width: 100vw;
+		overflow-x: hidden;
 	}
 }
 

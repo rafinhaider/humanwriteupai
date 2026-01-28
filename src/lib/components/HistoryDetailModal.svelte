@@ -2,6 +2,8 @@
 	import { createEventDispatcher } from 'svelte';
 	import { DetectorGauge, LoadingState } from './index';
 	
+	import { onMount, onDestroy } from 'svelte';
+	
 	export let isOpen = false;
 	export let type: 'rewrite' | 'detection' | null = null;
 	export let itemId: string | null = null;
@@ -11,6 +13,38 @@
 	let loading = false;
 	let error: string | null = null;
 	let details: any = null;
+	
+	// Store original overflow value
+	let originalOverflow = '';
+	
+	// Freeze body scroll when modal is open
+	function lockBodyScroll() {
+		if (typeof document !== 'undefined') {
+			originalOverflow = document.body.style.overflow;
+			document.body.style.overflow = 'hidden';
+			// Also prevent scrolling on html element for better browser compatibility
+			document.documentElement.style.overflow = 'hidden';
+		}
+	}
+	
+	function unlockBodyScroll() {
+		if (typeof document !== 'undefined') {
+			document.body.style.overflow = originalOverflow || '';
+			document.documentElement.style.overflow = '';
+		}
+	}
+	
+	// React to isOpen changes
+	$: if (isOpen) {
+		lockBodyScroll();
+	} else {
+		unlockBodyScroll();
+	}
+	
+	// Cleanup on component destroy
+	onDestroy(() => {
+		unlockBodyScroll();
+	});
 	
 	// Fetch details when modal opens
 	$: if (isOpen && itemId && type) {
@@ -271,6 +305,14 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: var(--space-4);
+		flex-wrap: wrap;
+		min-width: 0;
+		max-width: 100%;
+	}
+	
+	.detail-header > * {
+		min-width: 0;
+		flex-shrink: 1;
 	}
 	
 	.detail-label {
@@ -282,6 +324,10 @@
 	.detail-value {
 		font-size: var(--font-size-base);
 		color: var(--color-text-primary);
+		word-wrap: break-word;
+		overflow-wrap: break-word;
+		text-align: right;
+		flex-shrink: 0;
 	}
 	
 	.badge {
@@ -299,12 +345,19 @@
 		display: flex;
 		align-items: center;
 		gap: var(--space-3);
+		flex-wrap: wrap;
+		min-width: 0;
+		max-width: 100%;
 	}
 	
 	.score-text {
 		font-size: var(--font-size-lg);
 		font-weight: var(--font-weight-semibold);
 		color: var(--color-text-primary);
+		white-space: nowrap;
+		flex-shrink: 0;
+		word-wrap: break-word;
+		overflow-wrap: break-word;
 	}
 	
 	.text-section {
@@ -391,6 +444,7 @@
 	@media (max-width: 768px) {
 		.modal-content {
 			max-height: 95vh;
+			max-width: calc(100vw - var(--space-4));
 		}
 		
 		.modal-header,
@@ -400,6 +454,37 @@
 		
 		.text-content {
 			max-height: 300px;
+		}
+		
+		.detail-header {
+			flex-direction: column;
+			align-items: flex-start;
+			gap: var(--space-2);
+		}
+		
+		.detail-value {
+			text-align: left;
+		}
+		
+		.score-display {
+			flex-direction: column;
+			align-items: flex-start;
+			gap: var(--space-2);
+		}
+	}
+	
+	@media (max-width: 480px) {
+		.modal-content {
+			max-width: calc(100vw - var(--space-2));
+			border-radius: var(--radius-xl);
+		}
+		
+		.modal-header h2 {
+			font-size: var(--font-size-lg);
+		}
+		
+		.score-text {
+			font-size: var(--font-size-base);
 		}
 	}
 </style>

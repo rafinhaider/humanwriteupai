@@ -185,6 +185,8 @@
 		position: relative;
 		padding: var(--space-24) 0 var(--space-16);
 		overflow: hidden;
+		width: 100%;
+		max-width: 100vw;
 	}
 	
 	.hero-bg {
@@ -502,13 +504,21 @@
 			padding: var(--space-12) 0 var(--space-8);
 		}
 		
+		.hero-content {
+			padding: 0 var(--space-3);
+		}
+		
 		.hero-headline {
 			font-size: var(--font-size-3xl);
+			word-wrap: break-word;
+			overflow-wrap: break-word;
 		}
 		
 		.hero-subtext {
 			font-size: var(--font-size-base);
 			margin-bottom: var(--space-8);
+			word-wrap: break-word;
+			overflow-wrap: break-word;
 		}
 		
 		.trust-section {
@@ -518,6 +528,11 @@
 		.trust-item {
 			width: 100%;
 			justify-content: center;
+		}
+		
+		.trust-text {
+			word-wrap: break-word;
+			overflow-wrap: break-word;
 		}
 		
 		.feature-card {
@@ -532,14 +547,30 @@
 		
 		.feature-card h3 {
 			font-size: var(--font-size-lg);
+			word-wrap: break-word;
+			overflow-wrap: break-word;
+		}
+		
+		.feature-card p {
+			word-wrap: break-word;
+			overflow-wrap: break-word;
 		}
 		
 		.section-header h2 {
 			font-size: var(--font-size-2xl);
+			word-wrap: break-word;
+			overflow-wrap: break-word;
 		}
 		
 		.cta-content h2 {
 			font-size: var(--font-size-2xl);
+			word-wrap: break-word;
+			overflow-wrap: break-word;
+		}
+		
+		.disclaimer-text {
+			word-wrap: break-word;
+			overflow-wrap: break-word;
 		}
 	}
 </style>
