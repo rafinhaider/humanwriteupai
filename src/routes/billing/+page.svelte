@@ -250,7 +250,7 @@
 			<div class="billing-grid">
 				<!-- Current Subscription -->
 				<div class="billing-main">
-					<div class="subscription-panel glass-card-static">
+					<div class="subscription-panel glass-card-static glass-card-green">
 						<div class="panel-header">
 							<h2>Current Subscription</h2>
 							{#if displayStatus === 'active'}
@@ -333,7 +333,8 @@
 						
 						<div class="plans-grid">
 							{#each plans as plan}
-								<div class="plan-card glass-card-static" class:highlighted={plan.highlighted} class:current={plan.current}>
+								{@const cardColor = plan.highlighted ? 'glass-card-blue' : plan.current ? 'glass-card-green' : 'glass-card-static'}
+								<div class="plan-card glass-card-static {cardColor}" class:highlighted={plan.highlighted} class:current={plan.current}>
 									{#if plan.current}
 										<div class="current-badge">Current Plan</div>
 									{:else if plan.highlighted}
@@ -389,7 +390,7 @@
 				<!-- Sidebar -->
 				<div class="billing-sidebar">
 					<!-- Payment Method -->
-					<div class="payment-panel glass-card-static">
+					<div class="payment-panel glass-card-static glass-card-blue">
 						<div class="panel-header">
 							<h3>Payment Method</h3>
 						</div>
@@ -430,7 +431,7 @@
 					</div>
 					
 					<!-- Quick Links -->
-					<div class="links-panel glass-card-static">
+					<div class="links-panel glass-card-static glass-card-purple">
 						<h3>Quick Links</h3>
 						<ul class="quick-links">
 							<li>
@@ -478,7 +479,7 @@
 			</div>
 			
 			<!-- Billing History -->
-			<div class="history-panel glass-card-static">
+			<div class="history-panel glass-card-static glass-card-green">
 				<div class="panel-header">
 					<h2>Billing History</h2>
 				</div>

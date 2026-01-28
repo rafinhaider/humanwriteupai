@@ -103,7 +103,7 @@
 			</div>
 			
 			<div class="usage-cards">
-				<div class="usage-card glass-card-static usage-card-wide">
+				<div class="usage-card glass-card-static glass-card-green usage-card-wide">
 					<div class="usage-card-header">
 						<div class="usage-icon monthly">
 							<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -129,7 +129,7 @@
 	<section class="stats-section">
 		<div class="container">
 			<div class="stats-grid">
-				<div class="stat-card glass-card-static">
+				<div class="stat-card glass-card-static glass-card-blue">
 					<div class="stat-icon rewrite">
 						<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
 							<path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
@@ -142,7 +142,7 @@
 					</div>
 				</div>
 				
-				<div class="stat-card glass-card-static">
+				<div class="stat-card glass-card-static glass-card-purple">
 					<div class="stat-icon detect">
 						<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
 							<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"></path>
@@ -155,7 +155,7 @@
 					</div>
 				</div>
 				
-				<div class="stat-card glass-card-static">
+				<div class="stat-card glass-card-static glass-card-green">
 					<div class="stat-icon plan">
 						<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
 							<path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path>
@@ -176,7 +176,7 @@
 		<div class="container">
 			<div class="history-grid">
 				<!-- Rewrite History -->
-				<div class="history-panel glass-card-static">
+				<div class="history-panel glass-card-static glass-card-blue">
 					<div class="history-header">
 						<h3>Recent Rewrites</h3>
 						<span class="history-badge">{rewriteHistory.length}</span>
@@ -214,7 +214,7 @@
 				</div>
 				
 				<!-- Detection History -->
-				<div class="history-panel glass-card-static">
+				<div class="history-panel glass-card-static glass-card-purple">
 					<div class="history-header">
 						<h3>Recent Detections</h3>
 						<span class="history-badge">{detectionHistory.length}</span>
@@ -257,7 +257,7 @@
 	<!-- Subscription Status -->
 	<section class="subscription-section">
 		<div class="container container-narrow">
-			<div class="subscription-card glass-card-static">
+			<div class="subscription-card glass-card-static glass-card-green">
 				<div class="subscription-header">
 					<div class="subscription-info">
 						<h3>{planName} Plan</h3>

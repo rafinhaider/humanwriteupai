@@ -166,7 +166,8 @@
 			<div class="plans-grid">
 				{#each plans as plan}
 					{@const isCurrent = isCurrentPlan(plan)}
-					<div class="plan-card glass-card-static" class:highlighted={plan.highlighted} class:current={isCurrent}>
+					{@const cardColor = plan.highlighted ? 'glass-card-blue' : isCurrent ? 'glass-card-green' : 'glass-card-static'}
+					<div class="plan-card glass-card-static {cardColor}" class:highlighted={plan.highlighted} class:current={isCurrent}>
 						{#if isCurrent}
 							<div class="plan-badge current-badge">Current Plan</div>
 						{:else if plan.highlighted}
@@ -265,17 +266,17 @@
 			<h2 class="section-title">Common questions</h2>
 			
 			<div class="faq-list">
-				<div class="faq-item glass-card-static">
+				<div class="faq-item glass-card-static glass-card-blue">
 					<h3>What counts as a "word"?</h3>
 					<p>A word is any sequence of characters separated by spaces. Numbers and contractions count as single words.</p>
 				</div>
 				
-				<div class="faq-item glass-card-static">
+				<div class="faq-item glass-card-static glass-card-purple">
 					<h3>Can I upgrade or downgrade anytime?</h3>
 					<p>Yes! You can change your plan at any time. Upgrades take effect immediately, and downgrades apply at the end of your billing cycle.</p>
 				</div>
 				
-				<div class="faq-item glass-card-static">
+				<div class="faq-item glass-card-static glass-card-green">
 					<h3>Do unused words roll over?</h3>
 					<p>Free account limits reset at the start of each calendar month. Paid plans reset at the start of each billing cycle.</p>
 				</div>
@@ -290,7 +291,7 @@
 	<!-- CTA Section -->
 	<section class="pricing-cta section">
 		<div class="container">
-			<div class="cta-card glass-card-static">
+			<div class="cta-card glass-card-static glass-card-blue">
 				<h2>Ready to get started?</h2>
 				<p>Try HumanWriteup free with no credit card required.</p>
 				<div class="cta-buttons">

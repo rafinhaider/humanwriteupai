@@ -156,7 +156,7 @@
 	<section class="account-content">
 		<div class="container container-narrow">
 			<!-- Billing & Plan Section -->
-			<div class="account-section glass-card-static billing-section">
+			<div class="account-section glass-card-static glass-card-green billing-section">
 				<div class="section-header">
 					<div class="section-icon billing">
 						<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -277,7 +277,7 @@
 			</div>
 			
 			<!-- Profile Section -->
-			<div class="account-section glass-card-static">
+			<div class="account-section glass-card-static glass-card-blue">
 				<div class="section-header">
 					<div class="section-icon profile">
 						<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -370,7 +370,7 @@
 			</div>
 			
 			<!-- Connected Accounts Section -->
-			<div class="account-section glass-card-static">
+			<div class="account-section glass-card-static glass-card-purple">
 				<div class="section-header">
 					<div class="section-icon connect">
 						<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -442,7 +442,7 @@
 			</div>
 			
 			<!-- Notification Preferences -->
-			<div class="account-section glass-card-static">
+			<div class="account-section glass-card-static glass-card-orange">
 				<div class="section-header">
 					<div class="section-icon notifications">
 						<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -482,7 +482,7 @@
 			</div>
 			
 			<!-- Danger Zone -->
-			<div class="account-section danger-zone glass-card-static">
+			<div class="account-section danger-zone glass-card-static glass-card-orange">
 				<div class="section-header">
 					<div class="section-icon danger">
 						<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">

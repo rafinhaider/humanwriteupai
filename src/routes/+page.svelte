@@ -87,7 +87,7 @@
 		
 		<div class="features-grid">
 			<!-- Rewriter Card -->
-			<div class="glass-card feature-card">
+			<div class="glass-card glass-card-blue feature-card">
 				<div class="feature-icon feature-icon-rewriter">
 					<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
 						<path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
@@ -106,7 +106,7 @@
 			</div>
 			
 			<!-- Detector Card -->
-			<div class="glass-card feature-card">
+			<div class="glass-card glass-card-purple feature-card">
 				<div class="feature-icon feature-icon-detector">
 					<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
 						<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"></path>
@@ -125,7 +125,7 @@
 			</div>
 			
 			<!-- Usage Tracking Card -->
-			<div class="glass-card feature-card">
+			<div class="glass-card glass-card-green feature-card">
 				<div class="feature-icon feature-icon-usage">
 					<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
 						<path d="M3 3v18h18"></path>
@@ -146,24 +146,24 @@
 	</div>
 </section>
 
-<!-- Disclaimer Preview -->
-<section class="disclaimer-section">
-	<div class="container container-narrow">
-		<div class="disclaimer-card glass-card-static">
-			<div class="disclaimer-icon">
-				<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-					<circle cx="12" cy="12" r="10"></circle>
-					<line x1="12" y1="8" x2="12" y2="12"></line>
-					<line x1="12" y1="16" x2="12.01" y2="16"></line>
-				</svg>
-			</div>
-			<div class="disclaimer-content">
-				<p class="disclaimer-title">About AI Detection</p>
-				<p class="disclaimer-text">AI detection tools are experimental and results vary across different providers. Our detector provides informational estimates only and should not be relied upon as proof of AI or human authorship.</p>
+	<!-- Disclaimer Preview -->
+	<section class="disclaimer-section">
+		<div class="container container-narrow">
+			<div class="disclaimer-card glass-card-static glass-card-orange">
+				<div class="disclaimer-icon">
+					<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+						<circle cx="12" cy="12" r="10"></circle>
+						<line x1="12" y1="8" x2="12" y2="12"></line>
+						<line x1="12" y1="16" x2="12.01" y2="16"></line>
+					</svg>
+				</div>
+				<div class="disclaimer-content">
+					<p class="disclaimer-title">About AI Detection</p>
+					<p class="disclaimer-text">AI detection tools are experimental and results vary across different providers. Our detector provides informational estimates only and should not be relied upon as proof of AI or human authorship.</p>
+				</div>
 			</div>
 		</div>
-	</div>
-</section>
+	</section>
 
 <!-- Final CTA Section -->
 <section class="cta-section section-lg">

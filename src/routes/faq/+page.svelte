@@ -77,7 +77,7 @@
 	<!-- Important Notice -->
 	<section class="notice-section">
 		<div class="container container-narrow">
-			<div class="notice-card glass-card-static">
+			<div class="notice-card glass-card-static glass-card-orange">
 				<div class="notice-icon">
 					<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
 						<circle cx="12" cy="12" r="10"></circle>
@@ -103,7 +103,7 @@
 					<div class="accordion" role="region" aria-label="{category} questions">
 						{#each getFaqsByCategory(category) as faq}
 							{@const isOpen = openItems.has(faq.id)}
-							<div class="accordion-item glass-card-static" class:open={isOpen}>
+							<div class="accordion-item glass-card-static glass-card-blue" class:open={isOpen}>
 								<button
 									class="accordion-trigger"
 									id="trigger-{faq.id}"
@@ -142,7 +142,7 @@
 	<!-- Contact CTA -->
 	<section class="faq-cta section">
 		<div class="container">
-			<div class="cta-card glass-card-static">
+			<div class="cta-card glass-card-static glass-card-green">
 				<h2>Still have questions?</h2>
 				<p>Can't find what you're looking for? We're here to help.</p>
 				<a href="mailto:support@humanwriteup.com" class="btn btn-primary">Contact Support</a>

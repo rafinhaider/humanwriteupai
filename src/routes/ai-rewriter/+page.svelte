@@ -169,7 +169,7 @@
 	{#if !canUseTool}
 		<section class="auth-gate-section">
 			<div class="container">
-				<div class="auth-gate glass-card-static">
+				<div class="auth-gate glass-card-static glass-card-blue">
 					{#if !isLoggedIn}
 						<!-- Not logged in -->
 						<div class="auth-icon">
@@ -223,7 +223,7 @@
 		<!-- Main Workspace -->
 		<section class="workspace-section">
 			<div class="container">
-				<div class="workspace glass-card-static">
+				<div class="workspace glass-card-static glass-card-blue">
 				<!-- Input/Output Grid -->
 				<div class="workspace-grid" class:has-result={hasResult}>
 					<!-- Input Panel -->
