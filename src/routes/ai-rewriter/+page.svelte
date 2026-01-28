@@ -26,12 +26,29 @@
 	
 	// Settings
 	const MIN_WORDS = 3;
-	const MAX_WORDS = 500;
+	const MAX_WORDS = 3000;
+	
+	$: showPasteButton = !inputText.trim();
+	
+	function countWords(text: string): number {
+		if (!text || !text.trim()) return 0;
+		return text.trim().split(/\s+/).filter(word => word.length > 0).length;
+	}
+	
+	async function handlePaste() {
+		try {
+			const text = await navigator.clipboard.readText();
+			inputText = text;
+			wordCount = countWords(text);
+		} catch {
+			error = 'Failed to paste from clipboard. Please paste manually.';
+		}
+	}
 	
 	// Reactive validations
 	$: isValidInput = wordCount >= MIN_WORDS && wordCount <= MAX_WORDS;
 	$: isOverLimit = wordCount > MAX_WORDS;
-	$: canSubmit = isValidInput && !isLoading && inputText.trim().length > 0 && canUseTool;
+	$: canSubmit = isValidInput && !isLoading && inputText.trim().length > 0;
 	
 	// Fetch usage on mount (only if user can use tool)
 	onMount(async () => {
@@ -66,6 +83,16 @@
 	async function handleSubmit() {
 		if (!canSubmit) return;
 		
+		// Check authentication before proceeding
+		if (!canUseTool) {
+			if (!isLoggedIn) {
+				error = 'Please sign in to use the rewriter. <a href="/auth/login?next=/ai-rewriter" class="error-link">Sign in</a> or <a href="/auth/register?next=/ai-rewriter" class="error-link">create an account</a>.';
+			} else {
+				error = 'Please verify your email to use the rewriter. <a href="/auth/verify?next=/ai-rewriter" class="error-link">Verify email</a>.';
+			}
+			return;
+		}
+		
 		isLoading = true;
 		error = null;
 		
@@ -85,7 +112,17 @@
 			const result = await response.json();
 			
 			if (!response.ok) {
-				throw new Error(result.error || 'Failed to rewrite text. Please try again.');
+				// Handle auth errors specifically
+				if (response.status === 401 || response.status === 403) {
+					if (result.code === 'EMAIL_NOT_VERIFIED') {
+						error = 'Please verify your email to use the rewriter. <a href="/auth/verify?next=/ai-rewriter" class="error-link">Verify email</a>.';
+					} else {
+						error = 'Please sign in to use the rewriter. <a href="/auth/login?next=/ai-rewriter" class="error-link">Sign in</a> or <a href="/auth/register?next=/ai-rewriter" class="error-link">create an account</a>.';
+					}
+				} else {
+					throw new Error(result.error || 'Failed to rewrite text. Please try again.');
+				}
+				return;
 			}
 			
 			outputText = result.text;
@@ -165,97 +202,75 @@
 		</div>
 	</section>
 	
-	<!-- Auth Gate: Show login/verification prompt if not authorized -->
-	{#if !canUseTool}
-		<section class="auth-gate-section">
-			<div class="container">
-				<div class="auth-gate glass-card-static glass-card-blue">
-					{#if !isLoggedIn}
-						<!-- Not logged in -->
-						<div class="auth-icon">
-							<svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-								<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path>
-								<polyline points="10 17 15 12 10 7"></polyline>
-								<line x1="15" y1="12" x2="3" y2="12"></line>
-							</svg>
-						</div>
-						<h2>Sign in to use the AI Rewriter</h2>
-						<p>Create a free account to transform your AI-generated text into natural, human-like content.</p>
-						<div class="auth-actions">
-							<a href="/auth/login?next=/ai-rewriter" class="btn btn-primary btn-lg">Sign In</a>
-							<a href="/auth/register?next=/ai-rewriter" class="btn btn-secondary btn-lg">Create Account</a>
-						</div>
-						<p class="auth-note">Free accounts get 500 words per month. No credit card required.</p>
-					{:else}
-						<!-- Logged in but not verified -->
-						<div class="auth-icon verification">
-							<svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-								<rect x="2" y="4" width="20" height="16" rx="2"></rect>
-								<path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path>
-							</svg>
-						</div>
-						<h2>Verify your email to continue</h2>
-						<p>Please check your inbox and click the verification link to use the AI rewriter.</p>
-						<div class="auth-actions">
-							<a href="/auth/verify?next=/ai-rewriter" class="btn btn-primary btn-lg">Verify Email</a>
-						</div>
-						<p class="auth-note">Check your spam folder if you don't see the email.</p>
-					{/if}
-				</div>
-			</div>
-		</section>
-	{:else}
-		<!-- Authorized: Show tool -->
-		
-		<!-- Usage Meter -->
+	<!-- Usage Meter (only show if authenticated) -->
+	{#if canUseTool}
 		<section class="usage-section">
 			<div class="container">
 				<UsageMeter 
 					used={usage.used} 
 					limit={usage.limit} 
-					period={usage.period}
 					loading={usageLoading}
 					compact
 				/>
 			</div>
 		</section>
-		
-		<!-- Main Workspace -->
-		<section class="workspace-section">
-			<div class="container">
+	{/if}
+	
+	<!-- Main Workspace -->
+	<section class="workspace-section">
+		<div class="container">
 				<div class="workspace glass-card-static glass-card-blue">
-				<!-- Input/Output Grid -->
-				<div class="workspace-grid" class:has-result={hasResult}>
-					<!-- Input Panel -->
-					<div class="panel input-panel">
-						<div class="panel-header">
-							<h2 class="panel-title">Original Text</h2>
-							{#if hasResult}
-								<button class="btn-reset" on:click={handleReset}>
-									<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-										<polyline points="1 4 1 10 7 10"></polyline>
-										<path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
-									</svg>
-									New
-								</button>
-							{/if}
+				{#if !hasResult}
+					<!-- Input View -->
+					<div class="input-view">
+						<div class="input-header">
+							<h2 class="input-title">Your Text</h2>
+							<div class="style-selector">
+								<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+									<path d="M12 2v20M2 12h20"></path>
+								</svg>
+								<span>Default</span>
+								<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+									<polyline points="6 9 12 15 18 9"></polyline>
+								</svg>
+							</div>
 						</div>
 						
-						<TextArea
-							id="input-text"
-							bind:value={inputText}
-							placeholder="Paste your AI-generated text here... (minimum {MIN_WORDS} words)"
-							maxWords={MAX_WORDS}
-							minWords={MIN_WORDS}
-							disabled={isLoading}
-							rows={10}
-							on:wordCountChange={handleWordCountChange}
-						/>
+						{#if showPasteButton}
+							<div class="paste-area">
+								<textarea
+									class="textarea-placeholder"
+									placeholder="Paste your text here..."
+									readonly
+								></textarea>
+								<button class="btn-paste" on:click={handlePaste}>
+									<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+										<path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path>
+										<rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect>
+									</svg>
+									Paste Text
+								</button>
+							</div>
+						{:else}
+							<TextArea
+								id="input-text"
+								bind:value={inputText}
+								placeholder="Paste your text here..."
+								maxWords={MAX_WORDS}
+								minWords={MIN_WORDS}
+								disabled={isLoading}
+								rows={12}
+								on:wordCountChange={handleWordCountChange}
+							/>
+						{/if}
 						
-						{#if !hasResult}
-							<div class="input-actions">
+						<div class="input-footer">
+							<div class="word-count-display">
+								{wordCount} / {MAX_WORDS} words
+							</div>
+							<div class="action-buttons">
 								<button 
-									class="btn btn-primary btn-lg submit-btn"
+									class="btn btn-humanize"
 									disabled={!canSubmit}
 									on:click={handleSubmit}
 								>
@@ -263,84 +278,107 @@
 										<span class="btn-spinner"></span>
 										Rewriting...
 									{:else}
-										Rewrite Text
+										<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+											<path d="M12 2v20M2 12h20"></path>
+										</svg>
+										Humanize
 									{/if}
 								</button>
-								
-								{#if isOverLimit}
-									<p class="input-hint error">Text exceeds {MAX_WORDS} word limit.</p>
-								{:else if wordCount > 0 && wordCount < MIN_WORDS}
-									<p class="input-hint warning">Minimum {MIN_WORDS} words required.</p>
-								{/if}
+							</div>
+						</div>
+						
+						{#if isLoading}
+							<div class="loading-overlay">
+								<LoadingState message="Rewriting your text..." />
+							</div>
+						{/if}
+						
+						{#if error}
+							<div class="error-overlay">
+								<div class="error-message-html" role="alert">
+									{@html error}
+								</div>
 							</div>
 						{/if}
 					</div>
-					
-					<!-- Output Panel -->
-					{#if hasResult || isLoading}
-						<div class="panel output-panel">
+				{:else}
+					<!-- Result View -->
+					<div class="result-view has-rewrite">
+						<!-- Input Panel -->
+						<div class="panel input-panel">
 							<div class="panel-header">
-								<h2 class="panel-title">Rewritten Text</h2>
+								<h2 class="panel-title">Your Text</h2>
+								<button class="btn-reset" on:click={handleReset}>
+									<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+										<polyline points="1 4 1 10 7 10"></polyline>
+										<path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+									</svg>
+									New
+								</button>
+							</div>
+							
+							<TextArea
+								id="result-input"
+								value={inputText}
+								readonly
+								rows={10}
+							/>
+							<div class="panel-footer">
+								{wordCount} / {MAX_WORDS} words
+							</div>
+						</div>
+					
+						<!-- Result Panel -->
+						<div class="panel result-panel">
+							<div class="panel-header">
+								<h2 class="panel-title">Result</h2>
 								{#if hasResult && !isLoading}
-									<div class="output-actions">
-										<button 
-											class="btn-action" 
-											on:click={handleCopy}
-											title="Copy to clipboard"
-										>
-											{#if copySuccess}
-												<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-													<polyline points="20 6 9 17 4 12"></polyline>
-												</svg>
-												Copied
-											{:else}
-												<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-													<rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
-													<path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
-												</svg>
-												Copy
-											{/if}
-										</button>
-										<button 
-											class="btn-action" 
-											on:click={handleDownload}
-											title="Download as .txt"
-										>
-											<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-												<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-												<polyline points="7 10 12 15 17 10"></polyline>
-												<line x1="12" y1="15" x2="12" y2="3"></line>
-											</svg>
-											Download
-										</button>
+									<div class="result-status">
+										<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+											<polyline points="20 6 9 17 4 12"></polyline>
+										</svg>
+										100% human written
 									</div>
 								{/if}
 							</div>
 							
 							{#if isLoading}
-								<div class="output-loading">
+								<div class="result-loading">
 									<LoadingState message="Rewriting your text..." variant="skeleton" lines={5} />
 								</div>
 							{:else if error}
-								<ErrorState 
-									message={error} 
-									retryable={true}
-									on:retry={handleRetry}
-								/>
-							{:else}
-								<div class="output-content">
+								<div class="error-message-html" role="alert">
+									{@html error}
+								</div>
+							{:else if outputText}
+								<div class="result-content">
 									<TextArea
 										id="output-text"
 										value={outputText}
 										readonly
 										rows={10}
-										placeholder=""
 									/>
+								</div>
+								<div class="result-footer">
+									<div class="result-word-count">{countWords(outputText)} words</div>
+									<button class="btn-copy" on:click={handleCopy}>
+										{#if copySuccess}
+											<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+												<polyline points="20 6 9 17 4 12"></polyline>
+											</svg>
+											Copied
+										{:else}
+											<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+												<rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+												<path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+											</svg>
+										{/if}
+									</button>
 								</div>
 							{/if}
 						</div>
-					{/if}
-				</div>
+					</div>
+				{/if}
 				
 					<!-- Privacy Note -->
 					<div class="privacy-note">
@@ -350,10 +388,9 @@
 						</svg>
 						<span>Processing happens server-side. Your text is not stored.</span>
 					</div>
-				</div>
 			</div>
-		</section>
-	{/if}
+		</div>
+	</section>
 </div>
 
 <style>
@@ -363,71 +400,6 @@
 		width: 100%;
 		max-width: 100vw;
 		overflow-x: hidden;
-	}
-	
-	/* Auth Gate */
-	.auth-gate-section {
-		padding: var(--space-8) 0;
-	}
-	
-	.auth-gate-section .container {
-		max-width: 500px;
-	}
-	
-	.auth-gate {
-		padding: var(--space-10);
-		text-align: center;
-	}
-	
-	.auth-icon {
-		display: flex;
-		justify-content: center;
-		margin-bottom: var(--space-6);
-		color: var(--color-accent);
-	}
-	
-	.auth-icon.verification {
-		color: var(--color-warning);
-	}
-	
-	.auth-gate h2 {
-		font-size: var(--font-size-xl);
-		font-weight: var(--font-weight-semibold);
-		margin-bottom: var(--space-3);
-	}
-	
-	.auth-gate > p {
-		font-size: var(--font-size-base);
-		color: var(--color-text-secondary);
-		margin-bottom: var(--space-6);
-	}
-	
-	.auth-actions {
-		display: flex;
-		gap: var(--space-3);
-		justify-content: center;
-		flex-wrap: wrap;
-		margin-bottom: var(--space-4);
-	}
-	
-	.auth-note {
-		font-size: var(--font-size-sm);
-		color: var(--color-text-tertiary);
-		margin: 0;
-	}
-	
-	@media (max-width: 480px) {
-		.auth-gate {
-			padding: var(--space-6);
-		}
-		
-		.auth-actions {
-			flex-direction: column;
-		}
-		
-		.auth-actions .btn {
-			width: 100%;
-		}
 	}
 	
 	/* Page Header */
@@ -460,22 +432,155 @@
 	
 	/* Workspace */
 	.workspace-section .container {
-		max-width: 1100px;
+		max-width: 1200px;
 	}
 	
 	.workspace {
-		padding: var(--space-6);
+		padding: var(--space-8);
 		min-height: 450px;
 	}
 	
-	.workspace-grid {
+	/* Input View */
+	.input-view {
+		position: relative;
+	}
+	
+	.input-header {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		margin-bottom: var(--space-4);
+	}
+	
+	.input-title {
+		font-size: var(--font-size-lg);
+		font-weight: var(--font-weight-semibold);
+		margin: 0;
+	}
+	
+	.style-selector {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+		padding: var(--space-2) var(--space-3);
+		background: var(--color-bg-secondary);
+		border: 1px solid rgba(0, 0, 0, 0.1);
+		border-radius: var(--radius-md);
+		font-size: var(--font-size-sm);
+		color: var(--color-text-secondary);
+		cursor: pointer;
+		transition: all var(--transition-fast);
+	}
+	
+	.style-selector:hover {
+		background: var(--color-bg-tertiary);
+		border-color: rgba(0, 0, 0, 0.15);
+	}
+	
+	.paste-area {
+		position: relative;
+		margin-bottom: var(--space-4);
+		min-height: 200px;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		border: 2px dashed rgba(0, 0, 0, 0.1);
+		border-radius: var(--radius-xl);
+		background: var(--color-bg-secondary);
+	}
+	
+	.textarea-placeholder {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		padding: var(--space-4);
+		font-family: var(--font-family);
+		font-size: var(--font-size-base);
+		color: var(--color-text-tertiary);
+		background: transparent;
+		border: none;
+		resize: none;
+		pointer-events: none;
+	}
+	
+	.btn-paste {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+		padding: var(--space-3) var(--space-6);
+		background: var(--color-accent-light);
+		color: var(--color-accent);
+		border: none;
+		border-radius: var(--radius-full);
+		font-size: var(--font-size-sm);
+		font-weight: var(--font-weight-medium);
+		cursor: pointer;
+		transition: all var(--transition-fast);
+		z-index: 1;
+	}
+	
+	.btn-paste:hover {
+		background: rgba(0, 113, 227, 0.15);
+	}
+	
+	.input-footer {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		margin-top: var(--space-4);
+		flex-wrap: wrap;
+		gap: var(--space-3);
+	}
+	
+	.word-count-display {
+		font-size: var(--font-size-sm);
+		color: var(--color-text-tertiary);
+	}
+	
+	.action-buttons {
+		display: flex;
+		gap: var(--space-3);
+		flex-wrap: wrap;
+	}
+	
+	.btn-humanize {
+		background: var(--color-accent);
+		color: white;
+		border: none;
+		padding: var(--space-3) var(--space-6);
+		border-radius: var(--radius-full);
+		font-size: var(--font-size-sm);
+		font-weight: var(--font-weight-medium);
+		cursor: pointer;
+		transition: all var(--transition-fast);
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+	}
+	
+	.btn-humanize:hover:not(:disabled) {
+		background: var(--color-accent-hover);
+	}
+	
+	.btn-humanize:disabled {
+		opacity: 0.5;
+		cursor: not-allowed;
+	}
+	
+	.loading-overlay,
+	.error-overlay {
+		margin-top: var(--space-4);
+	}
+	
+	/* Result View */
+	.result-view {
 		display: grid;
 		grid-template-columns: 1fr;
 		gap: var(--space-6);
-		min-height: 350px;
 	}
 	
-	.workspace-grid.has-result {
+	.result-view.has-rewrite {
 		grid-template-columns: 1fr 1fr;
 	}
 	
@@ -500,55 +605,60 @@
 		margin: 0;
 	}
 	
-	/* Input Actions */
-	.input-actions {
+	.result-status {
 		display: flex;
-		flex-direction: column;
-		align-items: flex-start;
-		gap: var(--space-3);
-	}
-	
-	.submit-btn {
-		min-width: 160px;
-	}
-	
-	.input-hint {
-		font-size: var(--font-size-sm);
-		margin: 0;
-	}
-	
-	.input-hint.error {
-		color: var(--color-error);
-	}
-	
-	.input-hint.warning {
-		color: var(--color-warning);
-	}
-	
-	/* Output Actions */
-	.output-actions {
-		display: flex;
+		align-items: center;
 		gap: var(--space-2);
+		font-size: var(--font-size-sm);
+		color: var(--color-success);
+		font-weight: var(--font-weight-medium);
 	}
 	
-	.btn-action {
+	.panel-footer {
+		font-size: var(--font-size-sm);
+		color: var(--color-text-tertiary);
+	}
+	
+	.result-content {
+		flex: 1;
+		min-height: 280px;
+	}
+	
+	.result-loading {
+		flex: 1;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		min-height: 280px;
+	}
+	
+	.result-footer {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		margin-top: var(--space-4);
+		padding-top: var(--space-4);
+		border-top: 1px solid rgba(0, 0, 0, 0.06);
+	}
+	
+	.result-word-count {
+		font-size: var(--font-size-sm);
+		color: var(--color-text-tertiary);
+	}
+	
+	.btn-copy {
 		display: inline-flex;
 		align-items: center;
 		gap: var(--space-1);
-		padding: var(--space-2) var(--space-3);
-		font-family: var(--font-family);
-		font-size: var(--font-size-xs);
-		font-weight: var(--font-weight-medium);
-		color: var(--color-text-secondary);
+		padding: var(--space-2);
 		background: transparent;
-		border: 1px solid rgba(0, 0, 0, 0.1);
-		border-radius: var(--radius-md);
+		border: none;
 		cursor: pointer;
+		color: var(--color-text-secondary);
 		transition: all var(--transition-fast);
 	}
 	
-	.btn-action:hover {
-		background: rgba(0, 0, 0, 0.04);
+	.btn-copy:hover {
 		color: var(--color-text-primary);
 	}
 	
@@ -571,29 +681,6 @@
 	.btn-reset:hover {
 		color: var(--color-text-primary);
 		background: rgba(0, 0, 0, 0.04);
-	}
-	
-	/* Output Loading */
-	.output-loading {
-		flex: 1;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		min-height: 280px;
-		background: linear-gradient(135deg, var(--color-bg-tertiary) 0%, rgba(0, 0, 0, 0.02) 100%);
-		border-radius: var(--radius-xl);
-		border: 1px dashed rgba(0, 0, 0, 0.08);
-	}
-	
-	.output-content {
-		flex: 1;
-		min-height: 280px;
-		animation: fadeIn 0.3s ease-out;
-	}
-	
-	@keyframes fadeIn {
-		from { opacity: 0; }
-		to { opacity: 1; }
 	}
 	
 	/* Privacy Note */
@@ -627,8 +714,8 @@
 	}
 	
 	/* Responsive */
-	@media (max-width: 900px) {
-		.workspace-grid.has-result {
+	@media (max-width: 1024px) {
+		.result-view.has-rewrite {
 			grid-template-columns: 1fr;
 		}
 	}
@@ -651,28 +738,50 @@
 			min-height: 400px;
 		}
 		
-		.workspace-grid {
-			min-height: 300px;
+		.input-header {
+			flex-direction: column;
+			align-items: flex-start;
+			gap: var(--space-3);
+		}
+		
+		.input-footer {
+			flex-direction: column;
+			align-items: stretch;
+		}
+		
+		.action-buttons {
+			width: 100%;
+		}
+		
+		.btn-humanize {
+			width: 100%;
+			justify-content: center;
 		}
 		
 		.panel-header {
 			flex-wrap: wrap;
 			gap: var(--space-2);
 		}
-		
-		.output-actions {
-			width: 100%;
-			justify-content: flex-end;
-		}
-		
-		.submit-btn {
-			width: 100%;
-			min-height: 48px;
-		}
-		
-		.input-actions {
-			align-items: stretch;
-		}
+	}
+	
+	.error-message-html {
+		padding: var(--space-4);
+		background: rgba(255, 69, 58, 0.06);
+		border: 1px solid rgba(255, 69, 58, 0.15);
+		border-radius: var(--radius-xl);
+		color: var(--color-error);
+		font-size: var(--font-size-sm);
+		line-height: var(--line-height-relaxed);
+	}
+	
+	.error-message-html :global(a) {
+		color: var(--color-accent);
+		text-decoration: underline;
+		font-weight: var(--font-weight-medium);
+	}
+	
+	.error-message-html :global(a:hover) {
+		text-decoration: none;
 	}
 	
 	@media (max-width: 480px) {
@@ -692,23 +801,14 @@
 			box-sizing: border-box;
 		}
 		
-		.workspace-grid {
-			width: 100%;
-			max-width: 100%;
-		}
-		
 		.panel-title {
 			font-size: var(--font-size-sm);
 			word-wrap: break-word;
 			overflow-wrap: break-word;
 		}
 		
-		.btn-action {
-			padding: var(--space-2);
-		}
-		
-		.output-loading,
-		.output-content {
+		.result-loading,
+		.result-content {
 			min-height: 220px;
 		}
 		

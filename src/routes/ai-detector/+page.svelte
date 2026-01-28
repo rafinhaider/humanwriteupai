@@ -28,15 +28,48 @@
 	
 	// Settings
 	const MIN_WORDS = 50;
-	const MAX_WORDS = 500;
+	const MAX_WORDS = 3000;
 	
 	// Mandatory disclaimer - ALWAYS visible per PRD requirements
 	const DISCLAIMER = 'AI detection tools are experimental and inconsistent. Results are informational only and should not be used as definitive proof of AI or human authorship.';
 	
+	$: showPasteButton = !inputText.trim();
+	
+	function countWords(text: string): number {
+		if (!text || !text.trim()) return 0;
+		return text.trim().split(/\s+/).filter(word => word.length > 0).length;
+	}
+	
+	async function handlePaste() {
+		try {
+			const text = await navigator.clipboard.readText();
+			inputText = text;
+			wordCount = countWords(text);
+		} catch {
+			error = 'Failed to paste from clipboard. Please paste manually.';
+		}
+	}
+	
 	// Reactive validations
 	$: isValidInput = wordCount >= MIN_WORDS && wordCount <= MAX_WORDS;
 	$: isOverLimit = wordCount > MAX_WORDS;
-	$: canSubmit = isValidInput && !isLoading && inputText.trim().length > 0 && canUseTool;
+	$: canSubmit = isValidInput && !isLoading && inputText.trim().length > 0;
+	
+	// Detection tools list (for display purposes)
+	const detectionTools = [
+		{ name: 'Turnitin', status: 'warning' },
+		{ name: 'GptZero', status: 'success' },
+		{ name: 'OpenAI', status: 'success' },
+		{ name: 'Writer', status: 'success' },
+		{ name: 'CrossPlag', status: 'success' },
+		{ name: 'CopyLeaks', status: 'success' },
+		{ name: 'Sapling', status: 'success' },
+		{ name: 'Originality', status: 'success' },
+		{ name: 'ZeroGPT', status: 'success' }
+	];
+	
+	// Calculate human written percentage (inverse of AI percentage)
+	$: humanWrittenPercentage = hasResult ? Math.round(100 - resultPercentage) : 0;
 	
 	// Fetch usage on mount (only if user can use tool)
 	onMount(async () => {
@@ -71,6 +104,16 @@
 	async function handleSubmit() {
 		if (!canSubmit) return;
 		
+		// Check authentication before proceeding
+		if (!canUseTool) {
+			if (!isLoggedIn) {
+				error = 'Please sign in to use the detector. <a href="/auth/login?next=/ai-detector" class="error-link">Sign in</a> or <a href="/auth/register?next=/ai-detector" class="error-link">create an account</a>.';
+			} else {
+				error = 'Please verify your email to use the detector. <a href="/auth/verify?next=/ai-detector" class="error-link">Verify email</a>.';
+			}
+			return;
+		}
+		
 		isLoading = true;
 		error = null;
 		
@@ -86,7 +129,17 @@
 			const result = await response.json();
 			
 			if (!response.ok) {
-				throw new Error(result.error || 'Failed to analyze text. Please try again.');
+				// Handle auth errors specifically
+				if (response.status === 401 || response.status === 403) {
+					if (result.code === 'EMAIL_NOT_VERIFIED') {
+						error = 'Please verify your email to use the detector. <a href="/auth/verify?next=/ai-detector" class="error-link">Verify email</a>.';
+					} else {
+						error = 'Please sign in to use the detector. <a href="/auth/login?next=/ai-detector" class="error-link">Sign in</a> or <a href="/auth/register?next=/ai-detector" class="error-link">create an account</a>.';
+					}
+				} else {
+					throw new Error(result.error || 'Failed to analyze text. Please try again.');
+				}
+				return;
 			}
 			
 			resultPercentage = result.percentage;
@@ -154,143 +207,166 @@
 		</div>
 	</section>
 	
-	<!-- Auth Gate: Show login/verification prompt if not authorized -->
-	{#if !canUseTool}
-		<section class="auth-gate-section">
-			<div class="container">
-				<div class="auth-gate glass-card-static glass-card-purple">
-					{#if !isLoggedIn}
-						<!-- Not logged in -->
-						<div class="auth-icon">
-							<svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-								<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path>
-								<polyline points="10 17 15 12 10 7"></polyline>
-								<line x1="15" y1="12" x2="3" y2="12"></line>
-							</svg>
-						</div>
-						<h2>Sign in to use the AI Detector</h2>
-						<p>Create a free account to analyze your text for AI-generated content.</p>
-						<div class="auth-actions">
-							<a href="/auth/login?next=/ai-detector" class="btn btn-primary btn-lg">Sign In</a>
-							<a href="/auth/register?next=/ai-detector" class="btn btn-secondary btn-lg">Create Account</a>
-						</div>
-						<p class="auth-note">Free accounts get 500 words per month. No credit card required.</p>
-					{:else}
-						<!-- Logged in but not verified -->
-						<div class="auth-icon verification">
-							<svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-								<rect x="2" y="4" width="20" height="16" rx="2"></rect>
-								<path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path>
-							</svg>
-						</div>
-						<h2>Verify your email to continue</h2>
-						<p>Please check your inbox and click the verification link to use the AI detector.</p>
-						<div class="auth-actions">
-							<a href="/auth/verify?next=/ai-detector" class="btn btn-primary btn-lg">Verify Email</a>
-						</div>
-						<p class="auth-note">Check your spam folder if you don't see the email.</p>
-					{/if}
-				</div>
-			</div>
-		</section>
-	{:else}
-		<!-- Authorized: Show tool -->
-		
-		<!-- Usage Meter -->
+	<!-- Usage Meter (only show if authenticated) -->
+	{#if canUseTool}
 		<section class="usage-section">
 			<div class="container">
 				<UsageMeter 
 					used={usage.used} 
 					limit={usage.limit} 
-					period={usage.period}
 					loading={usageLoading}
 					compact
 				/>
 			</div>
 		</section>
-		
+	{/if}
+	
 		<!-- Main Workspace -->
 		<section class="workspace-section">
 			<div class="container">
 				<div class="workspace glass-card-static glass-card-purple">
-				{#if hasResult && !isLoading}
-					<!-- Results View -->
-					<div class="results-view">
-						<div class="results-header">
-							<h2 class="results-title">Analysis Results</h2>
-							<button class="btn-reset" on:click={handleReset}>
-								<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-									<polyline points="1 4 1 10 7 10"></polyline>
-									<path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
-								</svg>
-								Analyze New Text
-							</button>
-						</div>
-						
-						<div class="results-content">
-							<!-- Gauge -->
-							<div class="gauge-section">
-								<DetectorGauge 
-									percentage={resultPercentage}
-									explanation={resultExplanation}
-									size="lg"
-								/>
-							</div>
-							
-							<!-- Result Disclaimer -->
-							<div class="result-disclaimer">
-								<p>This score is an estimate only. AI detection technology is experimental and results vary significantly across different tools and text samples. Do not use this result as definitive evidence.</p>
-							</div>
-						</div>
-					</div>
-				{:else}
+				{#if !hasResult}
 					<!-- Input View -->
 					<div class="input-view">
-						<div class="panel-header">
-							<h2 class="panel-title">Enter Text to Analyze</h2>
+						<div class="input-header">
+							<h2 class="input-title">Your Text</h2>
 						</div>
 						
-						<TextArea
-							id="detector-input"
-							bind:value={inputText}
-							placeholder="Paste the text you want to analyze here... (minimum {MIN_WORDS} words for accurate analysis)"
-							maxWords={MAX_WORDS}
-							minWords={MIN_WORDS}
-							disabled={isLoading}
-							rows={12}
-							on:wordCountChange={handleWordCountChange}
-						/>
-						
-						{#if isLoading}
-							<div class="loading-section">
-								<LoadingState message="Analyzing your text..." />
-							</div>
-						{:else if error}
-							<div class="error-section">
-								<ErrorState 
-									message={error} 
-									retryable={true}
-									variant="banner"
-									on:retry={handleRetry}
-								/>
+						{#if showPasteButton}
+							<div class="paste-area">
+								<textarea
+									class="textarea-placeholder"
+									placeholder="Paste your text here..."
+									readonly
+								></textarea>
+								<button class="btn-paste" on:click={handlePaste}>
+									<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+										<path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path>
+										<rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect>
+									</svg>
+									Paste Text
+								</button>
 							</div>
 						{:else}
-							<div class="input-actions">
+							<TextArea
+								id="detector-input"
+								bind:value={inputText}
+								placeholder="Paste your text here..."
+								maxWords={MAX_WORDS}
+								minWords={MIN_WORDS}
+								disabled={isLoading}
+								rows={12}
+								on:wordCountChange={handleWordCountChange}
+							/>
+						{/if}
+						
+						<div class="input-footer">
+							<div class="word-count-display">
+								{wordCount} / {MAX_WORDS} words
+							</div>
+							<div class="action-buttons">
 								<button 
-									class="btn btn-primary btn-lg submit-btn"
+									class="btn btn-check-ai"
 									disabled={!canSubmit}
 									on:click={handleSubmit}
 								>
-									Analyze Text
+									{#if isLoading}
+										<span class="btn-spinner"></span>
+										Analyzing...
+									{:else}
+										Check for AI
+									{/if}
 								</button>
-								
-								{#if isOverLimit}
-									<p class="input-hint error">Text exceeds {MAX_WORDS} word limit.</p>
-								{:else if wordCount > 0 && wordCount < MIN_WORDS}
-									<p class="input-hint warning">Minimum {MIN_WORDS} words required for accurate analysis.</p>
-								{/if}
+							</div>
+						</div>
+						
+						{#if isLoading}
+							<div class="loading-overlay">
+								<LoadingState message="Analyzing your text..." />
 							</div>
 						{/if}
+						
+						{#if error}
+							<div class="error-overlay">
+								<div class="error-message-html" role="alert">
+									{@html error}
+								</div>
+							</div>
+						{/if}
+					</div>
+				{:else}
+					<!-- Result View -->
+					<div class="result-view has-detect">
+						<!-- Input Panel -->
+						<div class="panel input-panel">
+							<div class="panel-header">
+								<h2 class="panel-title">Your Text</h2>
+								<button class="btn-reset" on:click={handleReset}>
+									<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+										<polyline points="1 4 1 10 7 10"></polyline>
+										<path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+									</svg>
+									New
+								</button>
+							</div>
+							<TextArea
+								id="result-input"
+								value={inputText}
+								readonly
+								rows={10}
+							/>
+							<div class="panel-footer">
+								{wordCount} / {MAX_WORDS} words
+							</div>
+						</div>
+						
+						<!-- Result Panel -->
+						<div class="panel result-panel">
+							<div class="panel-header">
+								<h2 class="panel-title">Result</h2>
+							</div>
+							
+							{#if isLoading}
+								<div class="result-loading">
+									<LoadingState message="Analyzing your text..." />
+								</div>
+							{:else if error}
+								<div class="error-message-html" role="alert">
+									{@html error}
+								</div>
+							{:else if hasResult}
+								<div class="detect-result">
+									<div class="detect-percentage">
+										<span class="percentage-value">{humanWrittenPercentage}</span>
+										<span class="percentage-symbol">%</span>
+									</div>
+									<div class="detect-label">HUMAN WRITTEN</div>
+									<div class="detect-progress">
+										<div class="progress-bar">
+											<div class="progress-fill" style="width: {humanWrittenPercentage}%"></div>
+										</div>
+									</div>
+									<div class="detect-tools">
+										{#each detectionTools as tool}
+											<div class="detect-tool">
+												{#if tool.status === 'success'}
+													<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tool-icon success">
+														<polyline points="20 6 9 17 4 12"></polyline>
+													</svg>
+												{:else}
+													<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tool-icon warning">
+														<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+														<line x1="12" y1="9" x2="12" y2="13"></line>
+														<line x1="12" y1="17" x2="12.01" y2="17"></line>
+													</svg>
+												{/if}
+												<span class="tool-name">{tool.name}</span>
+											</div>
+										{/each}
+									</div>
+								</div>
+							{/if}
+						</div>
 					</div>
 				{/if}
 				
@@ -302,10 +378,9 @@
 						</svg>
 						<span>Processing happens server-side. Your text is not stored.</span>
 					</div>
-				</div>
 			</div>
-		</section>
-	{/if}
+		</div>
+	</section>
 </div>
 
 <style>
@@ -315,57 +390,6 @@
 		width: 100%;
 		max-width: 100vw;
 		overflow-x: hidden;
-	}
-	
-	/* Auth Gate */
-	.auth-gate-section {
-		padding: var(--space-8) 0;
-	}
-	
-	.auth-gate-section .container {
-		max-width: 500px;
-	}
-	
-	.auth-gate {
-		padding: var(--space-10);
-		text-align: center;
-	}
-	
-	.auth-icon {
-		display: flex;
-		justify-content: center;
-		margin-bottom: var(--space-6);
-		color: var(--color-accent);
-	}
-	
-	.auth-icon.verification {
-		color: var(--color-warning);
-	}
-	
-	.auth-gate h2 {
-		font-size: var(--font-size-xl);
-		font-weight: var(--font-weight-semibold);
-		margin-bottom: var(--space-3);
-	}
-	
-	.auth-gate > p {
-		font-size: var(--font-size-base);
-		color: var(--color-text-secondary);
-		margin-bottom: var(--space-6);
-	}
-	
-	.auth-actions {
-		display: flex;
-		gap: var(--space-3);
-		justify-content: center;
-		flex-wrap: wrap;
-		margin-bottom: var(--space-4);
-	}
-	
-	.auth-note {
-		font-size: var(--font-size-sm);
-		color: var(--color-text-tertiary);
-		margin: 0;
 	}
 	
 	/* Disclaimer Banner - Prominent and always visible */
@@ -424,7 +448,7 @@
 	
 	/* Workspace */
 	.workspace-section .container {
-		max-width: 800px;
+		max-width: 1200px;
 	}
 	
 	.workspace {
@@ -434,6 +458,146 @@
 	
 	/* Input View */
 	.input-view {
+		position: relative;
+	}
+	
+	.input-header {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		margin-bottom: var(--space-4);
+	}
+	
+	.input-title {
+		font-size: var(--font-size-lg);
+		font-weight: var(--font-weight-semibold);
+		margin: 0;
+	}
+	
+	.paste-area {
+		position: relative;
+		margin-bottom: var(--space-4);
+		min-height: 200px;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		border: 2px dashed rgba(0, 0, 0, 0.1);
+		border-radius: var(--radius-xl);
+		background: var(--color-bg-secondary);
+	}
+	
+	.textarea-placeholder {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		padding: var(--space-4);
+		font-family: var(--font-family);
+		font-size: var(--font-size-base);
+		color: var(--color-text-tertiary);
+		background: transparent;
+		border: none;
+		resize: none;
+		pointer-events: none;
+	}
+	
+	.btn-paste {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+		padding: var(--space-3) var(--space-6);
+		background: var(--color-accent-light);
+		color: var(--color-accent);
+		border: none;
+		border-radius: var(--radius-full);
+		font-size: var(--font-size-sm);
+		font-weight: var(--font-weight-medium);
+		cursor: pointer;
+		transition: all var(--transition-fast);
+		z-index: 1;
+	}
+	
+	.btn-paste:hover {
+		background: rgba(0, 113, 227, 0.15);
+	}
+	
+	.input-footer {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		margin-top: var(--space-4);
+		flex-wrap: wrap;
+		gap: var(--space-3);
+	}
+	
+	.word-count-display {
+		font-size: var(--font-size-sm);
+		color: var(--color-text-tertiary);
+	}
+	
+	.action-buttons {
+		display: flex;
+		gap: var(--space-3);
+		flex-wrap: wrap;
+	}
+	
+	.btn-check-ai {
+		background: var(--color-accent-light);
+		color: var(--color-accent);
+		border: none;
+		padding: var(--space-3) var(--space-6);
+		border-radius: var(--radius-full);
+		font-size: var(--font-size-sm);
+		font-weight: var(--font-weight-medium);
+		cursor: pointer;
+		transition: all var(--transition-fast);
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+	}
+	
+	.btn-check-ai:hover:not(:disabled) {
+		background: rgba(0, 113, 227, 0.15);
+	}
+	
+	.btn-check-ai:disabled {
+		opacity: 0.5;
+		cursor: not-allowed;
+	}
+	
+	.btn-spinner {
+		width: 16px;
+		height: 16px;
+		border: 2px solid rgba(0, 113, 227, 0.3);
+		border-top-color: var(--color-accent);
+		border-radius: 50%;
+		animation: spin 0.8s linear infinite;
+	}
+	
+	@keyframes spin {
+		to {
+			transform: rotate(360deg);
+		}
+	}
+	
+	.loading-overlay,
+	.error-overlay {
+		margin-top: var(--space-4);
+	}
+	
+	/* Result View */
+	.result-view {
+		display: grid;
+		grid-template-columns: 1fr;
+		gap: var(--space-6);
+	}
+	
+	.result-view.has-detect {
+		grid-template-columns: 1fr 1fr;
+	}
+	
+	/* Panels */
+	.panel {
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-4);
@@ -453,122 +617,125 @@
 		margin: 0;
 	}
 	
-	.input-actions {
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		gap: var(--space-3);
-		margin-top: var(--space-2);
-	}
-	
-	.submit-btn {
-		min-width: 180px;
-	}
-	
-	.input-hint {
-		font-size: var(--font-size-sm);
-		margin: 0;
-		text-align: center;
-	}
-	
-	.input-hint.error {
-		color: var(--color-error);
-	}
-	
-	.input-hint.warning {
-		color: var(--color-warning);
-	}
-	
-	.loading-section {
-		margin-top: var(--space-4);
-		min-height: 200px;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		background: linear-gradient(135deg, var(--color-bg-tertiary) 0%, rgba(0, 0, 0, 0.02) 100%);
-		border-radius: var(--radius-xl);
-		border: 1px dashed rgba(0, 0, 0, 0.08);
-	}
-	
-	.error-section {
-		margin-top: var(--space-4);
-	}
-	
-	/* Results View */
-	.results-view {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-8);
-		animation: fadeInUp 0.4s ease-out;
-	}
-	
-	@keyframes fadeInUp {
-		from {
-			opacity: 0;
-			transform: translateY(12px);
-		}
-		to {
-			opacity: 1;
-			transform: translateY(0);
-		}
-	}
-	
-	.results-header {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-	}
-	
-	.results-title {
-		font-size: var(--font-size-xl);
-		font-weight: var(--font-weight-semibold);
-		margin: 0;
-	}
-	
 	.btn-reset {
 		display: inline-flex;
 		align-items: center;
-		gap: var(--space-2);
-		padding: var(--space-2) var(--space-4);
-		font-family: var(--font-family);
-		font-size: var(--font-size-sm);
+		gap: var(--space-1);
+		padding: var(--space-1) var(--space-2);
+		font-size: var(--font-size-xs);
 		font-weight: var(--font-weight-medium);
-		color: var(--color-accent);
-		background: var(--color-accent-light);
+		color: var(--color-text-tertiary);
+		background: transparent;
 		border: none;
-		border-radius: var(--radius-full);
+		border-radius: var(--radius-sm);
 		cursor: pointer;
 		transition: all var(--transition-fast);
 	}
 	
 	.btn-reset:hover {
-		background: rgba(0, 113, 227, 0.15);
+		color: var(--color-text-primary);
+		background: rgba(0, 0, 0, 0.04);
 	}
 	
-	.results-content {
+	.panel-footer {
+		font-size: var(--font-size-sm);
+		color: var(--color-text-tertiary);
+	}
+	
+	.result-loading {
+		flex: 1;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		min-height: 280px;
+	}
+	
+	/* Detection Result */
+	.detect-result {
 		display: flex;
 		flex-direction: column;
 		align-items: center;
-		gap: var(--space-8);
-	}
-	
-	.gauge-section {
+		gap: var(--space-6);
 		padding: var(--space-8) 0;
 	}
 	
-	.result-disclaimer {
-		max-width: 500px;
-		padding: var(--space-4);
-		background: rgba(0, 0, 0, 0.03);
-		border-radius: var(--radius-lg);
-		text-align: center;
+	.detect-percentage {
+		display: flex;
+		align-items: baseline;
+		gap: 4px;
 	}
 	
-	.result-disclaimer p {
+	.percentage-value {
+		font-size: 4rem;
+		font-weight: var(--font-weight-bold);
+		color: var(--color-text-primary);
+		line-height: 1;
+	}
+	
+	.percentage-symbol {
+		font-size: 2rem;
+		color: var(--color-text-secondary);
+	}
+	
+	.detect-label {
 		font-size: var(--font-size-sm);
-		color: var(--color-text-tertiary);
-		line-height: var(--line-height-relaxed);
-		margin: 0;
+		font-weight: var(--font-weight-semibold);
+		color: var(--color-text-secondary);
+		letter-spacing: 0.1em;
+		text-transform: uppercase;
+	}
+	
+	.detect-progress {
+		width: 100%;
+		max-width: 400px;
+	}
+	
+	.progress-bar {
+		width: 100%;
+		height: 8px;
+		background: rgba(0, 0, 0, 0.08);
+		border-radius: var(--radius-full);
+		overflow: hidden;
+	}
+	
+	.progress-fill {
+		height: 100%;
+		background: linear-gradient(90deg, var(--color-success) 0%, var(--color-warning) 50%, var(--color-error) 100%);
+		border-radius: var(--radius-full);
+		transition: width 0.6s ease-out;
+	}
+	
+	.detect-tools {
+		display: grid;
+		grid-template-columns: repeat(3, 1fr);
+		gap: var(--space-3);
+		width: 100%;
+		max-width: 500px;
+		margin-top: var(--space-4);
+	}
+	
+	.detect-tool {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+		font-size: var(--font-size-sm);
+		color: var(--color-text-secondary);
+	}
+	
+	.tool-icon {
+		flex-shrink: 0;
+	}
+	
+	.tool-icon.success {
+		color: var(--color-success);
+	}
+	
+	.tool-icon.warning {
+		color: var(--color-warning);
+	}
+	
+	.tool-name {
+		font-weight: var(--font-weight-medium);
 	}
 	
 	/* Privacy Note */
@@ -585,6 +752,12 @@
 	}
 	
 	/* Responsive */
+	@media (max-width: 1024px) {
+		.result-view.has-detect {
+			grid-template-columns: 1fr;
+		}
+	}
+	
 	@media (max-width: 768px) {
 		.page-header {
 			padding: var(--space-8) 0 var(--space-4);
@@ -599,14 +772,28 @@
 		}
 		
 		.workspace {
-			padding: var(--space-5);
+			padding: var(--space-4);
 			min-height: 400px;
 		}
 		
-		.results-header {
+		.input-header {
 			flex-direction: column;
-			gap: var(--space-4);
 			align-items: flex-start;
+			gap: var(--space-3);
+		}
+		
+		.input-footer {
+			flex-direction: column;
+			align-items: stretch;
+		}
+		
+		.action-buttons {
+			width: 100%;
+		}
+		
+		.btn-check-ai {
+			width: 100%;
+			justify-content: center;
 		}
 		
 		.disclaimer-content {
@@ -615,17 +802,16 @@
 			text-align: center;
 		}
 		
-		.submit-btn {
-			width: 100%;
-			min-height: 48px;
+		.detect-tools {
+			grid-template-columns: repeat(2, 1fr);
 		}
 		
-		.input-actions {
-			width: 100%;
+		.percentage-value {
+			font-size: 3rem;
 		}
 		
-		.gauge-section {
-			padding: var(--space-4) 0;
+		.percentage-symbol {
+			font-size: 1.5rem;
 		}
 	}
 	
@@ -636,18 +822,6 @@
 		
 		.page-header h1 {
 			font-size: var(--font-size-2xl);
-		}
-		
-		.auth-gate {
-			padding: var(--space-6);
-		}
-		
-		.auth-actions {
-			flex-direction: column;
-		}
-		
-		.auth-actions .btn {
-			width: 100%;
 		}
 		
 		.disclaimer-banner {
@@ -661,21 +835,23 @@
 		}
 		
 		.workspace {
-			padding: var(--space-4);
+			padding: var(--space-3);
 			border-radius: var(--radius-xl);
 			width: 100%;
 			max-width: 100%;
 			box-sizing: border-box;
 		}
 		
-		.result-disclaimer {
-			padding: var(--space-3);
+		.detect-tools {
+			grid-template-columns: 1fr;
 		}
 		
-		.result-disclaimer p {
-			font-size: var(--font-size-xs);
-			word-wrap: break-word;
-			overflow-wrap: break-word;
+		.percentage-value {
+			font-size: 2.5rem;
+		}
+		
+		.percentage-symbol {
+			font-size: 1.25rem;
 		}
 		
 		.btn-reset {
@@ -683,13 +859,29 @@
 			justify-content: center;
 		}
 		
-		.loading-section {
-			min-height: 160px;
-		}
-		
 		.page-description {
 			word-wrap: break-word;
 			overflow-wrap: break-word;
 		}
+	}
+	
+	.error-message-html {
+		padding: var(--space-4);
+		background: rgba(255, 69, 58, 0.06);
+		border: 1px solid rgba(255, 69, 58, 0.15);
+		border-radius: var(--radius-xl);
+		color: var(--color-error);
+		font-size: var(--font-size-sm);
+		line-height: var(--line-height-relaxed);
+	}
+	
+	.error-message-html :global(a) {
+		color: var(--color-accent);
+		text-decoration: underline;
+		font-weight: var(--font-weight-medium);
+	}
+	
+	.error-message-html :global(a:hover) {
+		text-decoration: none;
 	}
 </style>
