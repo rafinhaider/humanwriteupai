@@ -229,6 +229,7 @@ export async function detectAI(request: DetectRequest): Promise<DetectResult | D
 	let score: number;
 	try {
 		score = await naturalwriteDetect(validatedText);
+		console.log('[DetectorService] Score from provider:', score);
 	} catch (error) {
 		// Map provider errors to appropriate HTTP status codes
 		if (error instanceof DetectorValidationError) {
@@ -269,6 +270,7 @@ export async function detectAI(request: DetectRequest): Promise<DetectResult | D
 	// Step 5: Normalize score (0-1) to percentage (0-100)
 	const percentage = Math.round(score * 100);
 	const explanation = generateExplanation(percentage);
+	console.log('[DetectorService] Returning percentage:', percentage, 'explanation:', explanation);
 
 	// Step 6: Log usage AFTER successful vendor call only
 	try {

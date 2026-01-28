@@ -86,7 +86,7 @@ export async function naturalwriteDetect(content: string): Promise<number> {
 			headers: {
 				'Content-Type': 'application/json',
 				'Accept': 'application/json',
-				'X-API-KEY': AI_DETECTOR_API_KEY
+				'x-api-key': AI_DETECTOR_API_KEY
 			},
 			body: JSON.stringify(requestBody),
 			signal: controller.signal
@@ -98,25 +98,46 @@ export async function naturalwriteDetect(content: string): Promise<number> {
 		}
 
 		// Parse success response - wrap in try/catch to handle malformed JSON
-		let data: NaturalWriteDetectResponse;
+		let data: unknown;
 		try {
-			data = (await response.json()) as NaturalWriteDetectResponse;
+			data = await response.json();
 		} catch {
 			throw new DetectorServiceError('Detector service returned an invalid response. Please try again.');
 		}
 
-		// Validate response structure
-		if (!data || typeof data.score !== 'number') {
+		// Log the actual response for debugging
+		console.log('[NaturalWrite Detector] Raw response:', JSON.stringify(data));
+
+		// Handle response - NaturalWrite returns { ai_probability: number } or { score: number }
+		const responseData = data as Record<string, unknown>;
+		let score: number;
+		
+		if (typeof responseData.score === 'number') {
+			score = responseData.score;
+		} else if (typeof responseData.ai_probability === 'number') {
+			score = responseData.ai_probability;
+		} else if (typeof responseData.aiProbability === 'number') {
+			score = responseData.aiProbability;
+		} else if (typeof responseData.result === 'number') {
+			score = responseData.result;
+		} else {
+			console.error('[NaturalWrite Detector] Unknown response structure:', data);
 			throw new DetectorServiceError('Detector service returned an invalid response. Please try again.');
 		}
 
-		// Validate score is in expected range
-		if (data.score < 0 || data.score > 1) {
+		// Validate score is in expected range (convert from percentage if needed)
+		if (score > 1) {
+			score = score / 100; // Convert from percentage to decimal
+		}
+		
+		if (score < 0 || score > 1) {
 			throw new DetectorServiceError('Detector service returned an invalid response. Please try again.');
 		}
 
-		// Return ONLY the score - never the raw response
-		return data.score;
+		console.log('[NaturalWrite Detector] Returning normalized score:', score);
+
+		// Return ONLY the normalized score (0-1) - never the raw response
+		return score;
 	} catch (error) {
 		// Re-throw our custom errors
 		if (
