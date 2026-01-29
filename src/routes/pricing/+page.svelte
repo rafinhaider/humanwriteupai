@@ -315,7 +315,7 @@
 	.pricing-hero {
 		padding: var(--space-16) 0 var(--space-12);
 		text-align: center;
-		background: var(--gradient-hero);
+		background: linear-gradient(180deg, #dcfce7 0%, #f0fdf4 100%);
 	}
 	
 	.pricing-hero h1 {
@@ -335,10 +335,10 @@
 	/* Billing Toggle */
 	.billing-toggle {
 		display: inline-flex;
-		gap: var(--space-1);
-		padding: var(--space-1);
-		background: var(--color-bg-tertiary);
-		border-radius: var(--radius-full);
+		gap: 0;
+		padding: 4px;
+		background: #f3f4f6;
+		border-radius: 9999px;
 		margin-top: var(--space-8);
 	}
 	
@@ -346,13 +346,13 @@
 		display: inline-flex;
 		align-items: center;
 		gap: var(--space-2);
-		padding: var(--space-2) var(--space-5);
+		padding: 8px 20px;
 		border: none;
 		background: transparent;
 		color: var(--color-text-secondary);
 		font-size: var(--font-size-sm);
 		font-weight: var(--font-weight-medium);
-		border-radius: var(--radius-full);
+		border-radius: 9999px;
 		cursor: pointer;
 		transition: all 0.2s ease;
 	}
@@ -362,18 +362,19 @@
 	}
 	
 	.toggle-option.active {
-		background: var(--color-bg-primary);
-		color: var(--color-text-primary);
-		box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+		background: var(--color-accent);
+		color: white;
+		box-shadow: none;
 	}
 	
 	.save-badge {
-		padding: var(--space-0-5) var(--space-2);
-		background: var(--color-success);
-		color: white;
-		font-size: var(--font-size-xs);
+		padding: 2px 6px;
+		background: #fef08a;
+		color: #854d0e;
+		font-size: 10px;
 		font-weight: var(--font-weight-semibold);
-		border-radius: var(--radius-full);
+		border-radius: 4px;
+		margin-left: 8px;
 	}
 	
 	/* Plans Grid */
@@ -394,35 +395,40 @@
 	.plan-card {
 		display: flex;
 		flex-direction: column;
-		padding: var(--space-8);
+		padding: 32px;
 		position: relative;
 		overflow: hidden;
+		background: white;
+		border: 1px solid rgba(0, 0, 0, 0.08);
+		border-radius: 16px;
 	}
 	
 	.plan-card.highlighted {
 		border-color: var(--color-accent);
-		box-shadow: 0 8px 32px rgba(0, 113, 227, 0.15);
+		box-shadow: 0 4px 20px rgba(34, 197, 94, 0.15);
 	}
 	
 	.plan-card.current {
 		border-color: var(--color-success);
-		background: rgba(48, 209, 88, 0.04);
+		background: rgba(34, 197, 94, 0.04);
 	}
 	
 	.plan-badge {
 		position: absolute;
 		top: var(--space-4);
 		right: var(--space-4);
-		padding: var(--space-1) var(--space-3);
-		background: var(--color-accent);
-		color: white;
-		font-size: var(--font-size-xs);
-		font-weight: var(--font-weight-semibold);
-		border-radius: var(--radius-full);
+		padding: 4px 12px;
+		background: #f3f4f6;
+		color: #374151;
+		font-size: 11px;
+		font-weight: 600;
+		text-transform: uppercase;
+		border-radius: 4px;
 	}
 	
 	.plan-badge.current-badge {
 		background: var(--color-success);
+		color: white;
 	}
 	
 	.plan-header {
@@ -467,7 +473,7 @@
 		align-items: baseline;
 		gap: var(--space-2);
 		padding: var(--space-4);
-		background: var(--color-bg-tertiary);
+		background: rgba(34, 197, 94, 0.06);
 		border-radius: var(--radius-lg);
 		margin-bottom: var(--space-6);
 	}
@@ -524,7 +530,7 @@
 	
 	/* FAQ Preview */
 	.pricing-faq {
-		background: var(--color-bg-secondary);
+		background: #fafafa;
 	}
 	
 	.section-title {

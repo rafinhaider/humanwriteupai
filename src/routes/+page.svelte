@@ -245,9 +245,8 @@
 
 <!-- Hero Section -->
 <section class="hero">
-	<div class="hero-bg"></div>
 	<div class="container hero-content">
-		<h1 class="hero-headline">Make AI text sound human.</h1>
+		<h1 class="hero-headline">Humanize AI Text & Outsmart AI Detectors</h1>
 		<p class="hero-subtext">
 			Transform your AI-generated content into natural, engaging prose. 
 			Secure processing. No data stored. Results in seconds.
@@ -616,34 +615,10 @@
 	/* Hero Section */
 	.hero {
 		position: relative;
-		padding: var(--space-24) 0 var(--space-16);
-		overflow: hidden;
+		padding: 80px 0 40px;
+		background: linear-gradient(180deg, #dcfce7 0%, #bbf7d0 30%, #f0fdf4 100%);
 		width: 100%;
 		max-width: 100vw;
-	}
-	
-	.hero-bg {
-		position: absolute;
-		inset: 0;
-		background: var(--gradient-hero);
-		z-index: -1;
-	}
-	
-	.hero-bg::before {
-		content: '';
-		position: absolute;
-		top: -50%;
-		left: -50%;
-		width: 200%;
-		height: 200%;
-		background: radial-gradient(circle at 30% 70%, rgba(0, 113, 227, 0.08) 0%, transparent 50%),
-					radial-gradient(circle at 70% 30%, rgba(0, 199, 190, 0.06) 0%, transparent 50%);
-		animation: float 20s ease-in-out infinite;
-	}
-	
-	@keyframes float {
-		0%, 100% { transform: translate(0, 0) rotate(0deg); }
-		50% { transform: translate(2%, 2%) rotate(1deg); }
 	}
 	
 	.hero-content {
@@ -653,15 +628,12 @@
 	}
 	
 	.hero-headline {
-		font-size: var(--font-size-6xl);
-		font-weight: var(--font-weight-bold);
+		font-size: 3rem;
+		font-weight: 700;
 		letter-spacing: -0.03em;
-		line-height: 1.05;
+		line-height: 1.1;
 		margin-bottom: var(--space-6);
-		background: linear-gradient(135deg, var(--color-text-primary) 0%, #424245 100%);
-		-webkit-background-clip: text;
-		-webkit-text-fill-color: transparent;
-		background-clip: text;
+		color: #1a1a1a;
 	}
 	
 	.hero-subtext {
@@ -682,9 +654,9 @@
 	/* Trust Section */
 	.trust-section {
 		padding: var(--space-8) 0;
-		background: var(--color-bg-secondary);
-		border-top: 1px solid rgba(0, 0, 0, 0.04);
-		border-bottom: 1px solid rgba(0, 0, 0, 0.04);
+		background: white;
+		border-top: 1px solid rgba(0, 0, 0, 0.05);
+		border-bottom: 1px solid rgba(0, 0, 0, 0.05);
 	}
 	
 	.trust-row {
@@ -759,18 +731,18 @@
 	}
 	
 	.feature-icon-rewriter {
-		background: linear-gradient(135deg, rgba(0, 113, 227, 0.15) 0%, rgba(0, 113, 227, 0.05) 100%);
+		background: linear-gradient(135deg, rgba(34, 197, 94, 0.15) 0%, rgba(34, 197, 94, 0.05) 100%);
 		color: var(--color-accent);
 	}
 	
 	.feature-icon-detector {
-		background: linear-gradient(135deg, rgba(175, 82, 222, 0.15) 0%, rgba(175, 82, 222, 0.05) 100%);
-		color: #af52de;
+		background: linear-gradient(135deg, rgba(34, 197, 94, 0.12) 0%, rgba(16, 185, 129, 0.05) 100%);
+		color: var(--color-secondary);
 	}
 	
 	.feature-icon-usage {
-		background: linear-gradient(135deg, rgba(48, 209, 88, 0.15) 0%, rgba(48, 209, 88, 0.05) 100%);
-		color: var(--color-success);
+		background: linear-gradient(135deg, rgba(34, 197, 94, 0.15) 0%, rgba(34, 197, 94, 0.05) 100%);
+		color: var(--color-accent);
 	}
 	
 	.feature-card h3 {
@@ -842,7 +814,7 @@
 	
 	/* CTA Section */
 	.cta-section {
-		background: var(--gradient-hero);
+		background: linear-gradient(180deg, #f0fdf4 0%, #dcfce7 100%);
 	}
 	
 	.cta-content {
@@ -871,15 +843,19 @@
 	/* Text Input Section */
 	.text-input-section {
 		padding: var(--space-16) 0;
-		background: var(--gradient-hero);
+		background: linear-gradient(180deg, #f0fdf4 0%, #fafafa 100%);
 	}
 	
 	.text-input-container {
 		max-width: 1200px;
 		margin: 0 auto;
-		padding: var(--space-8);
+		padding: 32px;
 		min-height: 400px;
 		position: relative;
+		background: white;
+		border-radius: 24px;
+		box-shadow: 0 4px 30px rgba(0, 0, 0, 0.08);
+		border: 1px solid rgba(0, 0, 0, 0.05);
 	}
 	
 	.error-message-html {
@@ -970,11 +946,11 @@
 		display: flex;
 		align-items: center;
 		gap: var(--space-2);
-		padding: var(--space-3) var(--space-6);
-		background: var(--color-accent-light);
+		padding: 12px 24px;
+		background: transparent;
 		color: var(--color-accent);
-		border: none;
-		border-radius: var(--radius-full);
+		border: 1px solid var(--color-accent);
+		border-radius: 9999px;
 		font-size: var(--font-size-sm);
 		font-weight: var(--font-weight-medium);
 		cursor: pointer;
@@ -983,7 +959,7 @@
 	}
 	
 	.btn-paste:hover {
-		background: rgba(0, 113, 227, 0.15);
+		background: var(--color-accent-light);
 	}
 	
 	.input-footer {
@@ -1007,11 +983,11 @@
 	}
 	
 	.btn-check-ai {
-		background: var(--color-accent-light);
+		background: transparent;
 		color: var(--color-accent);
-		border: none;
-		padding: var(--space-3) var(--space-6);
-		border-radius: var(--radius-full);
+		border: 1px solid var(--color-accent);
+		padding: 12px 24px;
+		border-radius: 9999px;
 		font-size: var(--font-size-sm);
 		font-weight: var(--font-weight-medium);
 		cursor: pointer;
@@ -1019,7 +995,7 @@
 	}
 	
 	.btn-check-ai:hover:not(:disabled) {
-		background: rgba(0, 113, 227, 0.15);
+		background: var(--color-accent-light);
 	}
 	
 	.btn-check-ai:disabled {
@@ -1031,8 +1007,8 @@
 		background: var(--color-accent);
 		color: white;
 		border: none;
-		padding: var(--space-3) var(--space-6);
-		border-radius: var(--radius-full);
+		padding: 12px 24px;
+		border-radius: 9999px;
 		font-size: var(--font-size-sm);
 		font-weight: var(--font-weight-medium);
 		cursor: pointer;
@@ -1214,7 +1190,7 @@
 	
 	.progress-fill {
 		height: 100%;
-		background: linear-gradient(90deg, var(--color-success) 0%, var(--color-warning) 50%, var(--color-error) 100%);
+		background: var(--color-accent);
 		border-radius: var(--radius-full);
 		transition: width 0.6s ease-out;
 	}
@@ -1268,11 +1244,11 @@
 	
 	@media (max-width: 768px) {
 		.hero {
-			padding: var(--space-16) 0 var(--space-12);
+			padding: 48px 0 32px;
 		}
 		
 		.hero-headline {
-			font-size: var(--font-size-4xl);
+			font-size: 2rem;
 		}
 		
 		.hero-subtext {
@@ -1360,7 +1336,7 @@
 	
 	@media (max-width: 480px) {
 		.hero {
-			padding: var(--space-12) 0 var(--space-8);
+			padding: 32px 0 24px;
 		}
 		
 		.hero-content {
@@ -1368,7 +1344,7 @@
 		}
 		
 		.hero-headline {
-			font-size: var(--font-size-3xl);
+			font-size: 1.75rem;
 			word-wrap: break-word;
 			overflow-wrap: break-word;
 		}

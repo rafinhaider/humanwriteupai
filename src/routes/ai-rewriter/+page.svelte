@@ -508,11 +508,11 @@
 		display: flex;
 		align-items: center;
 		gap: var(--space-2);
-		padding: var(--space-3) var(--space-6);
-		background: var(--color-accent-light);
+		padding: 12px 24px;
+		background: transparent;
 		color: var(--color-accent);
-		border: none;
-		border-radius: var(--radius-full);
+		border: 1px solid var(--color-accent);
+		border-radius: 9999px;
 		font-size: var(--font-size-sm);
 		font-weight: var(--font-weight-medium);
 		cursor: pointer;
@@ -521,7 +521,7 @@
 	}
 	
 	.btn-paste:hover {
-		background: rgba(0, 113, 227, 0.15);
+		background: var(--color-accent-light);
 	}
 	
 	.input-footer {
@@ -548,8 +548,8 @@
 		background: var(--color-accent);
 		color: white;
 		border: none;
-		padding: var(--space-3) var(--space-6);
-		border-radius: var(--radius-full);
+		padding: 12px 24px;
+		border-radius: 9999px;
 		font-size: var(--font-size-sm);
 		font-weight: var(--font-weight-medium);
 		cursor: pointer;

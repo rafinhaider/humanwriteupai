@@ -24,11 +24,20 @@
 <!-- Navigation -->
 <nav class="nav">
 	<div class="container nav-inner">
-		<a href="/" class="nav-brand">HumanWriteup</a>
+		<a href="/" class="nav-brand">
+			<svg class="brand-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+				<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+				<polyline points="14 2 14 8 20 8"></polyline>
+				<line x1="16" y1="13" x2="8" y2="13"></line>
+				<line x1="16" y1="17" x2="8" y2="17"></line>
+				<polyline points="10 9 9 9 8 9"></polyline>
+			</svg>
+			<span>HumanWriteup</span>
+		</a>
 		
 		<ul class="nav-links">
-			<li><a href="/ai-rewriter" class="nav-link" class:active={$page.url.pathname === '/ai-rewriter'}>Rewriter</a></li>
-			<li><a href="/ai-detector" class="nav-link" class:active={$page.url.pathname === '/ai-detector'}>Detector</a></li>
+			<li><a href="/ai-rewriter" class="nav-link" class:active={$page.url.pathname === '/ai-rewriter'}>AI Humanizer</a></li>
+			<li><a href="/ai-detector" class="nav-link" class:active={$page.url.pathname === '/ai-detector'}>AI Detector</a></li>
 			<li><a href="/pricing" class="nav-link" class:active={$page.url.pathname === '/pricing'}>Pricing</a></li>
 			<li><a href="/blog" class="nav-link" class:active={$page.url.pathname.startsWith('/blog')}>Blog</a></li>
 			<li><a href="/faq" class="nav-link" class:active={$page.url.pathname === '/faq'}>FAQ</a></li>
@@ -37,6 +46,7 @@
 		<div class="nav-actions">
 			{#if data.user}
 				<a href="/dashboard" class="btn btn-ghost btn-sm">Dashboard</a>
+				<a href="/pricing" class="btn btn-primary btn-sm nav-cta">Get more words</a>
 				<div class="user-menu-container">
 					<button 
 						class="user-menu-btn" 
@@ -83,7 +93,7 @@
 				</div>
 			{:else}
 				<a href="/login" class="btn btn-ghost btn-sm">Sign In</a>
-				<a href="/login" class="btn btn-primary btn-sm">Get Started</a>
+				<a href="/login" class="btn btn-primary btn-sm nav-cta">Get Started</a>
 			{/if}
 		</div>
 	</div>
@@ -138,7 +148,8 @@
 
 <style>
 	.nav-link.active {
-		color: var(--color-text-primary);
+		color: var(--color-accent);
+		font-weight: var(--font-weight-medium);
 	}
 	
 	.footer-note {
@@ -151,6 +162,24 @@
 		overflow-x: hidden;
 		width: 100%;
 		max-width: 100vw;
+	}
+	
+	/* Nav brand with icon */
+	:global(.nav-brand) {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		font-weight: 600;
+	}
+	
+	:global(.nav-brand .brand-icon) {
+		color: var(--color-accent);
+	}
+	
+	/* Nav CTA button */
+	:global(.nav-cta) {
+		padding: 8px 16px;
+		font-weight: 500;
 	}
 	
 	/* User Menu */
@@ -194,10 +223,8 @@
 		top: calc(100% + 8px);
 		right: 0;
 		width: 240px;
-		background: var(--glass-bg);
-		backdrop-filter: var(--glass-blur);
-		-webkit-backdrop-filter: var(--glass-blur);
-		border: 1px solid var(--glass-border);
+		background: white;
+		border: 1px solid rgba(0, 0, 0, 0.08);
 		border-radius: var(--radius-xl);
 		box-shadow: 0 8px 32px rgba(0, 0, 0, 0.12);
 		overflow: hidden;

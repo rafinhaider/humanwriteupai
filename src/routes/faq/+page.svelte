@@ -160,7 +160,7 @@
 	.faq-hero {
 		padding: var(--space-16) 0 var(--space-12);
 		text-align: center;
-		background: var(--gradient-hero);
+		background: linear-gradient(180deg, #dcfce7 0%, #f0fdf4 100%);
 	}
 	
 	.faq-hero h1 {
@@ -240,21 +240,34 @@
 	.accordion {
 		display: flex;
 		flex-direction: column;
-		gap: var(--space-3);
+		gap: 0;
 	}
 	
 	.accordion-item {
 		overflow: hidden;
 		transition: all var(--transition-base);
+		border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+		border-radius: 0;
+		box-shadow: none;
+		background: transparent;
+		border-left: none;
+		border-right: none;
+		border-top: none;
+	}
+	
+	.accordion-item:first-child {
+		border-top: 1px solid rgba(0, 0, 0, 0.08);
 	}
 	
 	.accordion-item:hover {
 		transform: none;
-		box-shadow: var(--glass-shadow);
+		box-shadow: none;
+		background: transparent;
 	}
 	
 	.accordion-item.open {
-		box-shadow: var(--glass-shadow-hover);
+		box-shadow: none;
+		background: transparent;
 	}
 	
 	.accordion-trigger {
@@ -263,7 +276,7 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: var(--space-4);
-		padding: var(--space-5) var(--space-6);
+		padding: 20px 0;
 		background: transparent;
 		border: none;
 		cursor: pointer;
@@ -273,18 +286,18 @@
 	}
 	
 	.accordion-trigger:hover {
-		background: rgba(0, 0, 0, 0.02);
+		background: transparent;
 	}
 	
 	.accordion-trigger:focus-visible {
 		outline: 2px solid var(--color-accent);
-		outline-offset: -2px;
-		border-radius: var(--radius-lg);
+		outline-offset: 2px;
+		border-radius: var(--radius-sm);
 	}
 	
 	.accordion-title {
-		font-size: var(--font-size-base);
-		font-weight: var(--font-weight-medium);
+		font-size: 1rem;
+		font-weight: 500;
 		color: var(--color-text-primary);
 		line-height: var(--line-height-snug);
 	}
@@ -313,18 +326,19 @@
 	}
 	
 	.accordion-body {
-		padding: 0 var(--space-6) var(--space-6);
+		padding: 0 0 20px 0;
 	}
 	
 	.accordion-body p {
 		font-size: var(--font-size-sm);
-		line-height: var(--line-height-relaxed);
+		line-height: 1.6;
+		color: #6b7280;
 		margin: 0;
 	}
 	
 	/* CTA */
 	.faq-cta {
-		background: var(--color-bg-secondary);
+		background: #fafafa;
 	}
 	
 	.cta-card {

@@ -505,11 +505,11 @@
 		display: flex;
 		align-items: center;
 		gap: var(--space-2);
-		padding: var(--space-3) var(--space-6);
-		background: var(--color-accent-light);
+		padding: 12px 24px;
+		background: transparent;
 		color: var(--color-accent);
-		border: none;
-		border-radius: var(--radius-full);
+		border: 1px solid var(--color-accent);
+		border-radius: 9999px;
 		font-size: var(--font-size-sm);
 		font-weight: var(--font-weight-medium);
 		cursor: pointer;
@@ -518,7 +518,7 @@
 	}
 	
 	.btn-paste:hover {
-		background: rgba(0, 113, 227, 0.15);
+		background: var(--color-accent-light);
 	}
 	
 	.input-footer {
@@ -542,11 +542,11 @@
 	}
 	
 	.btn-check-ai {
-		background: var(--color-accent-light);
-		color: var(--color-accent);
+		background: var(--color-accent);
+		color: white;
 		border: none;
-		padding: var(--space-3) var(--space-6);
-		border-radius: var(--radius-full);
+		padding: 12px 24px;
+		border-radius: 9999px;
 		font-size: var(--font-size-sm);
 		font-weight: var(--font-weight-medium);
 		cursor: pointer;
@@ -557,7 +557,7 @@
 	}
 	
 	.btn-check-ai:hover:not(:disabled) {
-		background: rgba(0, 113, 227, 0.15);
+		background: var(--color-accent-hover);
 	}
 	
 	.btn-check-ai:disabled {
@@ -568,8 +568,8 @@
 	.btn-spinner {
 		width: 16px;
 		height: 16px;
-		border: 2px solid rgba(0, 113, 227, 0.3);
-		border-top-color: var(--color-accent);
+		border: 2px solid rgba(255, 255, 255, 0.3);
+		border-top-color: white;
 		border-radius: 50%;
 		animation: spin 0.8s linear infinite;
 	}
@@ -700,7 +700,7 @@
 	
 	.progress-fill {
 		height: 100%;
-		background: linear-gradient(90deg, var(--color-success) 0%, var(--color-warning) 50%, var(--color-error) 100%);
+		background: var(--color-accent);
 		border-radius: var(--radius-full);
 		transition: width 0.6s ease-out;
 	}

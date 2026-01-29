@@ -175,7 +175,7 @@
 	.blog-hero {
 		padding: var(--space-16) 0 var(--space-12);
 		text-align: center;
-		background: var(--gradient-hero);
+		background: linear-gradient(180deg, #dcfce7 0%, #f0fdf4 100%);
 	}
 	
 	.blog-hero h1 {
@@ -310,28 +310,34 @@
 	}
 	
 	.category-tab.active {
-		background: var(--color-accent-light);
-		color: var(--color-accent);
-		border-color: var(--color-accent-light);
+		background: var(--color-accent);
+		color: white;
+		border-color: var(--color-accent);
 	}
 	
 	/* Posts Grid */
 	.posts-grid {
 		display: grid;
 		grid-template-columns: repeat(3, 1fr);
-		gap: var(--space-6);
+		gap: 24px;
 	}
 	
 	.post-card {
 		display: flex;
 		flex-direction: column;
-		padding: var(--space-6);
+		padding: 20px;
 		text-decoration: none;
 		color: inherit;
+		background: white;
+		border-radius: 16px;
+		box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+		transition: transform 0.2s, box-shadow 0.2s;
 	}
 	
 	.post-card:hover {
 		color: inherit;
+		transform: translateY(-4px);
+		box-shadow: 0 8px 25px rgba(0, 0, 0, 0.1);
 	}
 	
 	.post-content {
@@ -374,7 +380,7 @@
 	/* Newsletter */
 	.newsletter-section {
 		padding: var(--space-12) 0 var(--space-16);
-		background: var(--color-bg-secondary);
+		background: #fafafa;
 	}
 	
 	.newsletter-card {

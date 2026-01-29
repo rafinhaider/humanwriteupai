@@ -1,52 +1,53 @@
 /* ============================================
-   HumanWriteup - Liquid Glass Design System
-   Apple-inspired premium aesthetic
+   HumanWriteup - Clean Nature-Inspired Design
+   Fresh green gradients with crisp white cards
    ============================================ */
 
 /* CSS Variables - Design Tokens */
 :root {
 	/* Colors - Light Mode */
-	--color-bg-primary: #f5f5f7;
+	--color-bg-primary: #f0fdf4;
 	--color-bg-secondary: #ffffff;
-	--color-bg-tertiary: #fafafa;
+	--color-bg-tertiary: #f5f5f5;
 	
-	/* Background gradients with color */
-	--bg-gradient-blue: linear-gradient(135deg, #f0f7ff 0%, #f5f5f7 100%);
-	--bg-gradient-purple: linear-gradient(135deg, #faf5ff 0%, #f5f5f7 100%);
-	--bg-gradient-green: linear-gradient(135deg, #f0fdf4 0%, #f5f5f7 100%);
+	/* Background gradients - Nature-inspired greens */
+	--bg-gradient-blue: linear-gradient(135deg, #dcfce7 0%, #f0fdf4 100%);
+	--bg-gradient-purple: linear-gradient(135deg, #dcfce7 0%, #f0fdf4 100%);
+	--bg-gradient-green: linear-gradient(135deg, #dcfce7 0%, #f0fdf4 100%);
 	
-	/* Glass colors - with subtle color tints */
-	--glass-bg: rgba(255, 255, 255, 0.85);
-	--glass-bg-hover: rgba(255, 255, 255, 0.95);
-	--glass-border: rgba(0, 113, 227, 0.15);
-	--glass-shadow: 0 8px 32px rgba(0, 113, 227, 0.1);
-	--glass-shadow-hover: 0 12px 48px rgba(0, 113, 227, 0.15);
-	--glass-blur: blur(20px);
+	/* Card styles - Simple solid backgrounds (NO backdrop-filter) */
+	--glass-bg: #ffffff;
+	--glass-bg-hover: #ffffff;
+	--glass-border: rgba(34, 197, 94, 0.15);
+	--glass-shadow: 0 4px 20px rgba(0, 0, 0, 0.06);
+	--glass-shadow-hover: 0 8px 30px rgba(0, 0, 0, 0.1);
+	--glass-blur: none;
 	
-	/* Colored glass variants */
-	--glass-blue: linear-gradient(135deg, rgba(0, 113, 227, 0.08) 0%, rgba(255, 255, 255, 0.85) 100%);
-	--glass-purple: linear-gradient(135deg, rgba(175, 82, 222, 0.08) 0%, rgba(255, 255, 255, 0.85) 100%);
-	--glass-green: linear-gradient(135deg, rgba(48, 209, 88, 0.08) 0%, rgba(255, 255, 255, 0.85) 100%);
-	--glass-orange: linear-gradient(135deg, rgba(255, 159, 10, 0.08) 0%, rgba(255, 255, 255, 0.85) 100%);
-	--glass-pink: linear-gradient(135deg, rgba(255, 45, 85, 0.08) 0%, rgba(255, 255, 255, 0.85) 100%);
+	/* Card variants - All use clean white backgrounds */
+	--glass-blue: #ffffff;
+	--glass-purple: #ffffff;
+	--glass-green: #ffffff;
+	--glass-orange: #ffffff;
+	--glass-pink: #ffffff;
 	
 	/* Text colors */
-	--color-text-primary: #1d1d1f;
-	--color-text-secondary: #86868b;
+	--color-text-primary: #1a1a1a;
+	--color-text-secondary: #6b7280;
 	--color-text-tertiary: #6e6e73;
 	
-	/* Brand colors */
-	--color-accent: #0071e3;
-	--color-accent-hover: #0077ed;
-	--color-accent-light: rgba(0, 113, 227, 0.1);
-	--color-success: #30d158;
+	/* Brand colors - Fresh green palette */
+	--color-accent: #22c55e;
+	--color-accent-hover: #16a34a;
+	--color-accent-light: rgba(34, 197, 94, 0.1);
+	--color-secondary: #10b981;
+	--color-success: #22c55e;
 	--color-warning: #ff9f0a;
 	--color-error: #ff453a;
 	
-	/* Gradients */
-	--gradient-hero: linear-gradient(180deg, #f0f7ff 0%, #e8f0f7 100%);
-	--gradient-glass: linear-gradient(135deg, rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0.6) 100%);
-	--gradient-accent: linear-gradient(135deg, #0071e3 0%, #00c7be 100%);
+	/* Gradients - Nature-inspired */
+	--gradient-hero: linear-gradient(180deg, #dcfce7 0%, #bbf7d0 30%, #f0fdf4 100%);
+	--gradient-glass: #ffffff;
+	--gradient-accent: linear-gradient(135deg, #22c55e 0%, #10b981 100%);
 	
 	/* Typography */
 	--font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Segoe UI', Roboto, sans-serif;
@@ -158,7 +159,7 @@ body {
 	font-weight: var(--font-weight-normal);
 	line-height: var(--line-height-normal);
 	color: var(--color-text-primary);
-	background: linear-gradient(180deg, #fafbff 0%, #f5f5f7 100%);
+	background: linear-gradient(180deg, #f0fdf4 0%, #fafafa 100%);
 	min-height: 100vh;
 	overflow-x: hidden;
 	width: 100%;
@@ -236,13 +237,11 @@ a:hover {
 }
 
 /* ============================================
-   Glass Card Component
+   Card Component - Clean white cards
    ============================================ */
 .glass-card {
-	background: var(--glass-blue);
-	backdrop-filter: var(--glass-blur);
-	-webkit-backdrop-filter: var(--glass-blur);
-	border: 1px solid var(--glass-border);
+	background: white;
+	border: 1px solid rgba(0, 0, 0, 0.08);
 	border-radius: var(--radius-2xl);
 	box-shadow: var(--glass-shadow);
 	transition: all var(--transition-base), transform var(--transition-fast);
@@ -250,87 +249,85 @@ a:hover {
 }
 
 .glass-card:hover {
-	background: linear-gradient(135deg, rgba(0, 113, 227, 0.12) 0%, rgba(255, 255, 255, 0.95) 100%);
+	background: white;
 	box-shadow: var(--glass-shadow-hover);
-	border-color: rgba(0, 113, 227, 0.25);
-	transform: translateY(-3px);
+	border-color: rgba(0, 0, 0, 0.12);
+	transform: translateY(-4px);
 }
 
 .glass-card:active {
-	transform: translateY(-1px);
+	transform: translateY(-2px);
 }
 
 .glass-card-static {
-	background: var(--glass-blue);
-	backdrop-filter: var(--glass-blur);
-	-webkit-backdrop-filter: var(--glass-blur);
-	border: 1px solid var(--glass-border);
+	background: white;
+	border: 1px solid rgba(0, 0, 0, 0.08);
 	border-radius: var(--radius-2xl);
 	box-shadow: var(--glass-shadow);
 	transition: all var(--transition-base);
 }
 
 .glass-card-static:hover {
-	background: linear-gradient(135deg, rgba(0, 113, 227, 0.12) 0%, rgba(255, 255, 255, 0.95) 100%);
+	background: white;
 	box-shadow: var(--glass-shadow-hover);
-	border-color: rgba(0, 113, 227, 0.25);
+	border-color: rgba(0, 0, 0, 0.12);
 }
 
-/* Colored card variants */
+/* Card variants - All use clean white backgrounds */
 .glass-card-blue,
 .glass-card-static.glass-card-blue {
-	background: var(--glass-blue);
-	border-color: rgba(0, 113, 227, 0.2);
-	box-shadow: 0 8px 32px rgba(0, 113, 227, 0.1);
+	background: white;
+	border-color: rgba(0, 0, 0, 0.08);
+	box-shadow: var(--glass-shadow);
 }
 
 .glass-card-blue:hover,
 .glass-card-static.glass-card-blue:hover {
-	background: linear-gradient(135deg, rgba(0, 113, 227, 0.15) 0%, rgba(255, 255, 255, 0.95) 100%);
-	border-color: rgba(0, 113, 227, 0.3);
-	box-shadow: 0 12px 48px rgba(0, 113, 227, 0.15);
+	background: white;
+	border-color: rgba(0, 0, 0, 0.12);
+	box-shadow: var(--glass-shadow-hover);
 }
 
 .glass-card-purple,
 .glass-card-static.glass-card-purple {
-	background: var(--glass-purple);
-	border-color: rgba(175, 82, 222, 0.2);
-	box-shadow: 0 8px 32px rgba(175, 82, 222, 0.1);
+	background: white;
+	border-color: rgba(0, 0, 0, 0.08);
+	box-shadow: var(--glass-shadow);
 }
 
 .glass-card-purple:hover,
 .glass-card-static.glass-card-purple:hover {
-	background: linear-gradient(135deg, rgba(175, 82, 222, 0.15) 0%, rgba(255, 255, 255, 0.95) 100%);
-	border-color: rgba(175, 82, 222, 0.3);
-	box-shadow: 0 12px 48px rgba(175, 82, 222, 0.15);
+	background: white;
+	border-color: rgba(0, 0, 0, 0.12);
+	box-shadow: var(--glass-shadow-hover);
 }
 
 .glass-card-green,
 .glass-card-static.glass-card-green {
-	background: var(--glass-green);
-	border-color: rgba(48, 209, 88, 0.2);
-	box-shadow: 0 8px 32px rgba(48, 209, 88, 0.1);
+	background: white;
+	border-color: rgba(34, 197, 94, 0.2);
+	box-shadow: var(--glass-shadow);
 }
 
 .glass-card-green:hover,
 .glass-card-static.glass-card-green:hover {
-	background: linear-gradient(135deg, rgba(48, 209, 88, 0.15) 0%, rgba(255, 255, 255, 0.95) 100%);
-	border-color: rgba(48, 209, 88, 0.3);
-	box-shadow: 0 12px 48px rgba(48, 209, 88, 0.15);
+	background: white;
+	border-color: rgba(34, 197, 94, 0.3);
+	box-shadow: var(--glass-shadow-hover);
 }
 
 .glass-card-orange,
 .glass-card-static.glass-card-orange {
-	background: var(--glass-orange);
+	background: white;
 	border-color: rgba(255, 159, 10, 0.2);
-	box-shadow: 0 8px 32px rgba(255, 159, 10, 0.1);
+	box-shadow: var(--glass-shadow);
 }
 
 .glass-card-orange:hover,
 .glass-card-static.glass-card-orange:hover {
-	background: linear-gradient(135deg, rgba(255, 159, 10, 0.15) 0%, rgba(255, 255, 255, 0.95) 100%);
+	background: white;
 	border-color: rgba(255, 159, 10, 0.3);
-	box-shadow: 0 12px 48px rgba(255, 159, 10, 0.15);
+	box-shadow: var(--glass-shadow-hover);
 }
 
 /* ============================================
@@ -370,34 +367,32 @@ a:hover {
 .btn-primary {
 	background: var(--color-accent);
 	color: white;
-	box-shadow: 0 2px 8px rgba(0, 113, 227, 0.25);
+	box-shadow: 0 2px 8px rgba(34, 197, 94, 0.25);
 }
 
 .btn-primary:hover:not(:disabled) {
 	background: var(--color-accent-hover);
 	transform: translateY(-1px) scale(1.01);
-	box-shadow: 0 4px 12px rgba(0, 113, 227, 0.35);
+	box-shadow: 0 4px 12px rgba(34, 197, 94, 0.35);
 }
 
 .btn-primary:active:not(:disabled) {
 	transform: translateY(0) scale(0.98);
-	box-shadow: 0 1px 4px rgba(0, 113, 227, 0.25);
+	box-shadow: 0 1px 4px rgba(34, 197, 94, 0.25);
 }
 
 .btn-secondary {
-	background: var(--glass-bg);
-	backdrop-filter: var(--glass-blur);
-	-webkit-backdrop-filter: var(--glass-blur);
-	color: var(--color-text-primary);
-	border: 1px solid var(--glass-border);
-	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+	background: transparent;
+	color: var(--color-accent);
+	border: 1px solid var(--color-accent);
+	box-shadow: none;
 }
 
 .btn-secondary:hover:not(:disabled) {
-	background: var(--glass-bg-hover);
-	border-color: rgba(0, 0, 0, 0.12);
+	background: var(--color-accent-light);
+	border-color: var(--color-accent);
 	transform: translateY(-1px);
-	box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+	box-shadow: none;
 }
 
 .btn-secondary:active:not(:disabled) {
@@ -437,9 +432,7 @@ a:hover {
 	position: sticky;
 	top: 0;
 	z-index: var(--z-sticky);
-	background: rgba(245, 245, 247, 0.8);
-	backdrop-filter: saturate(180%) blur(20px);
-	-webkit-backdrop-filter: saturate(180%) blur(20px);
+	background: rgba(255, 255, 255, 0.95);
 	border-bottom: 1px solid rgba(0, 0, 0, 0.05);
 }
 
@@ -561,7 +554,7 @@ a:hover {
 .input:focus {
 	outline: none;
 	border-color: var(--color-accent);
-	box-shadow: 0 0 0 3px var(--color-accent-light), 0 2px 8px rgba(0, 113, 227, 0.1);
+	box-shadow: 0 0 0 3px var(--color-accent-light), 0 2px 8px rgba(34, 197, 94, 0.1);
 }
 
 .input::placeholder {
