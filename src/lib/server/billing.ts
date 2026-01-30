@@ -896,19 +896,11 @@ async function fetchStripePrices(): Promise<StripePriceInfo[]> {
 }
 
 /**
- * Format price for display
+ * Format price for display. All prices are in USD.
  */
-function formatPrice(amountCents: number, currency: string): string {
+function formatPrice(amountCents: number, _currency?: string): string {
 	const amount = amountCents / 100;
-	
-	if (currency.toLowerCase() === 'usd') {
-		return `$${amount.toLocaleString('en-US', { minimumFractionDigits: amount % 1 === 0 ? 0 : 2 })}`;
-	}
-	
-	return new Intl.NumberFormat('en-US', {
-		style: 'currency',
-		currency: currency.toUpperCase()
-	}).format(amount);
+	return `$${amount.toLocaleString('en-US', { minimumFractionDigits: amount % 1 === 0 ? 0 : 2 })}`;
 }
 
 /**

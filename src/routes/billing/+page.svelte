@@ -128,10 +128,8 @@
 	}
 	
 	function formatCurrency(amountInCents: number): string {
-		return new Intl.NumberFormat('en-US', {
-			style: 'currency',
-			currency: 'USD'
-		}).format(amountInCents / 100);
+		const amount = amountInCents / 100;
+		return `$${amount.toLocaleString('en-US', { minimumFractionDigits: amount % 1 === 0 ? 0 : 2 })}`;
 	}
 	
 	async function handleUpgrade(priceId?: string | null) {
